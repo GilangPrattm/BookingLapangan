@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Mail\OtpVerificationMail;
+use App\Mail\EmailVerificationMail;
 use App\Mail\ResetPasswordMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,7 +17,7 @@ class AuthApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_register_accepts_any_valid_email_and_sends_otp_without_allowing_role_override(): void
+    public function test_register_accepts_any_valid_email_and_sends_verification_link_without_allowing_role_override(): void
     {
         Mail::fake();
 
@@ -26,23 +26,59 @@ class AuthApiTest extends TestCase
             'username' => 'BudiS',
             'email' => 'budi@perusahaan.co.id',
             'no_hp' => '081234567890',
-            'pekerjaan' => 'Lainnya',
-            'pekerjaan_lain' => 'Teknisi',
             'password' => 'Rahasia1',
-            'password_confirmation' => 'Rahasia1',
             'role' => 'admin', // harus diabaikan
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.email', 'budi@perusahaan.co.id');
+            ->assertJsonPath('data.email', 'budi@perusahaan.co.id')
+            ->assertJsonStructure(['data' => ['email', 'verification_expires_at']]);
 
         $user = User::where('email', 'budi@perusahaan.co.id')->firstOrFail();
         $this->assertSame('user', $user->role);
         $this->assertFalse($user->is_verified);
-        $this->assertSame('Teknisi', $user->pekerjaan_lain);
-        $this->assertMatchesRegularExpression('/^\d{6}$/', $user->otp_code);
+        $this->assertNull($user->otp_code);
 
-        Mail::assertSent(OtpVerificationMail::class, fn (OtpVerificationMail $mail) => $mail->hasTo('budi@perusahaan.co.id') && $mail->otpCode === $user->otp_code);
+        $record = DB::table('email_verification_tokens')->where('email', 'budi@perusahaan.co.id')->first();
+        $this->assertNotNull($record);
+
+        Mail::assertSent(EmailVerificationMail::class, function (EmailVerificationMail $mail) use ($record) {
+            parse_str((string) parse_url($mail->verifyUrl, PHP_URL_QUERY), $query);
+
+            return $mail->hasTo('budi@perusahaan.co.id')
+                && str_contains($mail->verifyUrl, '/verifikasi-email?')
+                && ($query['email'] ?? null) === 'budi@perusahaan.co.id'
+                && ! empty($query['token'])
+                && Hash::check((string) $query['token'], $record->token);
+        });
+    }
+
+    public function test_register_rejects_duplicate_username_case_insensitively(): void
+    {
+        Mail::fake();
+
+        User::factory()->create([
+            'username' => 'BudiS',
+            'email' => 'pertama@example.com',
+        ]);
+
+        $this->postJson('/api/v1/auth/register', [
+            'nama' => 'Budi Dua',
+            'username' => 'budis',
+            'email' => 'kedua@example.com',
+            'no_hp' => '081234567891',
+            'password' => 'Rahasia1',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['username']);
+
+        $this->postJson('/api/v1/auth/register', [
+            'nama' => 'Budi Tiga',
+            'username' => 'BUDIS',
+            'email' => 'ketiga@example.com',
+            'no_hp' => '081234567892',
+            'password' => 'Rahasia1',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['username']);
     }
 
     public function test_register_rejects_weak_password(): void
@@ -53,67 +89,87 @@ class AuthApiTest extends TestCase
             'email' => 'ani@example.com',
             'no_hp' => '081234567890',
             'password' => 'lemah',
-            'password_confirmation' => 'lemah',
         ]);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['password']);
     }
 
-    public function test_check_availability_endpoint(): void
+    public function test_check_availability_endpoint_checks_case_insensitively(): void
     {
         User::factory()->create([
             'username' => 'Terpakai1',
             'email' => 'terpakai@example.com',
         ]);
 
-        $this->getJson('/api/v1/auth/check-availability?username=Terpakai1&email=baru@example.com')
+        $this->getJson('/api/v1/auth/check-availability?username=terpakai1&email=baru@example.com')
             ->assertOk()
             ->assertJsonPath('data.username_available', false)
             ->assertJsonPath('data.email_available', true);
+
+        $this->getJson('/api/v1/auth/check-availability?username=Tersedia99&email=Terpakai@example.com')
+            ->assertOk()
+            ->assertJsonPath('data.username_available', true)
+            ->assertJsonPath('data.email_available', false);
     }
 
-    public function test_verify_otp_rejects_wrong_and_expired_then_activates_account(): void
+    public function test_verify_email_rejects_wrong_and_expired_link_then_activates_account(): void
     {
         Mail::fake();
 
         $user = User::factory()->unverified()->create([
             'email' => 'verify@example.com',
-            'otp_code' => '123456',
-            'otp_expires_at' => now()->subMinute(),
         ]);
 
-        // Expired OTP
-        $this->postJson('/api/v1/auth/verify-otp', [
+        $expiredToken = 'expired-token-string-at-least-32-characters-long';
+        DB::table('email_verification_tokens')->insert([
             'email' => 'verify@example.com',
-            'otp' => '123456',
+            'token' => Hash::make($expiredToken),
+            'created_at' => now()->subMinutes(61),
+        ]);
+
+        // Expired link rejected
+        $this->postJson('/api/v1/auth/verify-email', [
+            'email' => 'verify@example.com',
+            'token' => $expiredToken,
         ])->assertUnprocessable();
 
-        // Resend OTP
-        $this->postJson('/api/v1/auth/resend-otp', [
+        // Resend verification link
+        $this->postJson('/api/v1/auth/resend-verification', [
             'email' => 'verify@example.com',
         ])->assertOk();
 
-        $user->refresh();
-        $this->assertNotNull($user->otp_code);
-        Mail::assertSent(OtpVerificationMail::class, fn ($m) => $m->isResend === true);
+        $freshToken = null;
+        Mail::assertSent(EmailVerificationMail::class, function (EmailVerificationMail $mail) use (&$freshToken) {
+            parse_str((string) parse_url($mail->verifyUrl, PHP_URL_QUERY), $query);
+            $freshToken = $query['token'] ?? null;
 
-        // Wrong OTP
-        $this->postJson('/api/v1/auth/verify-otp', [
+            return $mail->isResend === true && ! empty($freshToken);
+        });
+
+        // Wrong token rejected
+        $this->postJson('/api/v1/auth/verify-email', [
             'email' => 'verify@example.com',
-            'otp' => '000000',
+            'token' => str_repeat('x', 64),
         ])->assertUnprocessable();
 
-        // Valid OTP
-        $this->postJson('/api/v1/auth/verify-otp', [
+        // Valid verification link activates account
+        $this->postJson('/api/v1/auth/verify-email', [
             'email' => 'verify@example.com',
-            'otp' => $user->otp_code,
-        ])->assertOk();
+            'token' => $freshToken,
+        ])->assertOk()
+            ->assertJsonPath('data.user.is_verified', true);
 
         $user->refresh();
         $this->assertTrue($user->is_verified);
-        $this->assertNull($user->otp_code);
-        $this->assertNull($user->otp_expires_at);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertDatabaseMissing('email_verification_tokens', ['email' => 'verify@example.com']);
+
+        // Second click stays safe / idempotent
+        $this->postJson('/api/v1/auth/verify-email', [
+            'email' => 'verify@example.com',
+            'token' => $freshToken,
+        ])->assertOk();
     }
 
     public function test_login_respects_case_sensitive_username_verification_and_status(): void

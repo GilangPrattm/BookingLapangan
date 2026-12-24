@@ -6,15 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use App\Http\Requests\Auth\ResendOtpRequest;
+use App\Http\Requests\Auth\ResendVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Requests\Auth\VerifyOtpRequest;
+use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\UserResource;
-use App\Mail\OtpVerificationMail;
+use App\Mail\EmailVerificationMail;
 use App\Mail\ResetPasswordMail;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -30,33 +32,66 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $otp = (string) random_int(100000, 999999);
+        $plainToken = Str::random(64);
+        $expiresAt = now()->addMinutes(60);
 
-        $user = new User();
-        $user->nama = trim($validated['nama']);
-        $user->username = trim($validated['username']);
-        $user->email = strtolower(trim($validated['email']));
-        $user->no_hp = trim($validated['no_hp']);
-        $user->pekerjaan = $validated['pekerjaan'] ?? null;
-        $user->pekerjaan_lain = ($validated['pekerjaan'] ?? null) === 'Lainnya'
-            ? trim((string) ($validated['pekerjaan_lain'] ?? ''))
-            : null;
-        $user->password = $validated['password']; // cast 'hashed' otomatis meng-hash
-        $user->role = 'user';
-        $user->status = 'aktif';
-        $user->is_verified = false;
-        $user->otp_code = $otp;
-        $user->otp_expires_at = now()->addMinutes(10);
-        $user->save();
+        try {
+            $user = DB::transaction(function () use ($validated, $plainToken): User {
+                $username = trim($validated['username']);
+                $email = strtolower(trim($validated['email']));
 
-        Mail::to($user->email)->send(new OtpVerificationMail($user->nama, $otp));
+                if (User::whereRaw('LOWER(username) = ?', [strtolower($username)])->exists()) {
+                    throw ValidationException::withMessages([
+                        'username' => ['Username sudah terpakai. Silakan pilih username lain.'],
+                    ]);
+                }
+
+                if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                    throw ValidationException::withMessages([
+                        'email' => ['Email sudah terdaftar.'],
+                    ]);
+                }
+
+                $user = new User();
+                $user->nama = trim($validated['nama']);
+                $user->username = $username;
+                $user->email = $email;
+                $user->no_hp = trim($validated['no_hp']);
+                $user->password = $validated['password']; // cast 'hashed' otomatis meng-hash
+                $user->role = 'user';
+                $user->status = 'aktif';
+                $user->is_verified = false;
+                $user->otp_code = null;
+                $user->otp_expires_at = null;
+                $user->save();
+
+                DB::table('email_verification_tokens')->updateOrInsert(
+                    ['email' => $user->email],
+                    [
+                        'token' => Hash::make($plainToken),
+                        'created_at' => now(),
+                    ]
+                );
+
+                return $user;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'username' => ['Username atau email sudah terdaftar. Silakan gunakan data lain.'],
+            ]);
+        }
+
+        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+        $verifyUrl = $frontendUrl.'/verifikasi-email?token='.urlencode($plainToken).'&email='.urlencode($user->email);
+
+        Mail::to($user->email)->send(new EmailVerificationMail($user->nama, $verifyUrl));
 
         return $this->successResponse(
             [
                 'email' => $user->email,
-                'otp_expires_at' => $user->otp_expires_at->toIso8601String(),
+                'verification_expires_at' => $expiresAt->toIso8601String(),
             ],
-            'Registrasi berhasil! Kode verifikasi OTP telah dikirim ke email Anda.',
+            'Registrasi berhasil! Link verifikasi telah dikirim ke email Anda. Klik link tersebut untuk mengaktifkan akun.',
             201
         );
     }
@@ -67,23 +102,23 @@ class AuthController extends Controller
 
         if ($request->filled('username')) {
             $username = trim((string) $request->query('username'));
-            $exists = User::where('username', $username)->exists();
+            $exists = User::whereRaw('LOWER(username) = ?', [strtolower($username)])->exists();
             $result['username_available'] = ! $exists;
         }
 
         if ($request->filled('email')) {
             $email = strtolower(trim((string) $request->query('email')));
-            $exists = User::where('email', $email)->exists();
+            $exists = User::whereRaw('LOWER(email) = ?', [$email])->exists();
             $result['email_available'] = ! $exists;
         }
 
         return $this->successResponse($result, 'Pengecekan ketersediaan selesai.');
     }
 
-    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
+    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
     {
         $email = strtolower(trim($request->validated('email')));
-        $otp = $request->validated('otp');
+        $token = $request->validated('token');
 
         $user = User::where('email', $email)->first();
 
@@ -92,28 +127,41 @@ class AuthController extends Controller
         }
 
         if ($user->is_verified) {
-            return $this->successResponse(null, 'Akun sudah terverifikasi. Silakan login.');
+            DB::table('email_verification_tokens')->where('email', $email)->delete();
+
+            return $this->successResponse(
+                ['user' => new UserResource($user)],
+                'Akun sudah terverifikasi sebelumnya. Silakan login.'
+            );
         }
 
-        if (
-            ! $user->otp_code
-            || ! hash_equals($user->otp_code, $otp)
-            || ! $user->otp_expires_at
-            || $user->otp_expires_at->isPast()
-        ) {
-            return $this->errorResponse('Kode OTP salah atau sudah kadaluarsa (10 menit).', 422);
+        $record = DB::table('email_verification_tokens')->where('email', $email)->first();
+
+        if (! $record || ! Hash::check($token, $record->token)) {
+            return $this->errorResponse('Link verifikasi tidak valid atau sudah digunakan.', 422);
         }
 
-        $user->is_verified = true;
-        $user->email_verified_at = now();
-        $user->otp_code = null;
-        $user->otp_expires_at = null;
-        $user->save();
+        if ($record->created_at && Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
+            return $this->errorResponse('Link verifikasi sudah kedaluwarsa (60 menit). Silakan kirim ulang link verifikasi.', 422);
+        }
 
-        return $this->successResponse(null, 'Verifikasi email berhasil. Silakan login.');
+        DB::transaction(function () use ($user, $email): void {
+            $user->is_verified = true;
+            $user->email_verified_at = now();
+            $user->otp_code = null;
+            $user->otp_expires_at = null;
+            $user->save();
+
+            DB::table('email_verification_tokens')->where('email', $email)->delete();
+        });
+
+        return $this->successResponse(
+            ['user' => new UserResource($user)],
+            'Email berhasil diverifikasi! Akun Anda kini aktif dan siap digunakan untuk login.'
+        );
     }
 
-    public function resendOtp(ResendOtpRequest $request): JsonResponse
+    public function resendVerification(ResendVerificationRequest $request): JsonResponse
     {
         $email = strtolower(trim($request->validated('email')));
         $user = User::where('email', $email)->first();
@@ -126,19 +174,28 @@ class AuthController extends Controller
             return $this->errorResponse('Akun sudah terverifikasi. Silakan langsung login.', 422);
         }
 
-        $otp = (string) random_int(100000, 999999);
-        $user->otp_code = $otp;
-        $user->otp_expires_at = now()->addMinutes(10);
-        $user->save();
+        $plainToken = Str::random(64);
+        $expiresAt = now()->addMinutes(60);
 
-        Mail::to($user->email)->send(new OtpVerificationMail($user->nama, $otp, true));
+        DB::table('email_verification_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => Hash::make($plainToken),
+                'created_at' => now(),
+            ]
+        );
+
+        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+        $verifyUrl = $frontendUrl.'/verifikasi-email?token='.urlencode($plainToken).'&email='.urlencode($user->email);
+
+        Mail::to($user->email)->send(new EmailVerificationMail($user->nama, $verifyUrl, true));
 
         return $this->successResponse(
             [
                 'email' => $user->email,
-                'otp_expires_at' => $user->otp_expires_at->toIso8601String(),
+                'verification_expires_at' => $expiresAt->toIso8601String(),
             ],
-            'Kode verifikasi baru telah dikirim ke email Anda.'
+            'Link verifikasi baru telah dikirim ke email Anda.'
         );
     }
 
@@ -162,7 +219,7 @@ class AuthController extends Controller
         }
 
         if (! $user->is_verified) {
-            return $this->errorResponse('Akun belum diverifikasi. Silakan cek email Anda untuk kode OTP.', 403);
+            return $this->errorResponse('Akun belum diverifikasi. Silakan cek email Anda dan klik link verifikasi.', 403);
         }
 
         if ($user->status !== 'aktif') {

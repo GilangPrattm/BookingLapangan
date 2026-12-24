@@ -397,7 +397,7 @@ erDiagram
 
 | Tabel Baru | Tabel Lama | Perubahan Utama |
 |---|---|---|
-| `users` | `users` | `id` bigint PK, `username` dibuat **UNIQUE**, `otp_code` & `otp_expires_at` tetap ada; `reset_token` dipindah ke tabel `password_reset_tokens`; `role` (`admin`, `member`, `user`), `status` (`aktif`, `nonaktif`). |
+| `users` | `users` | `id` bigint PK, `username` dibuat **UNIQUE** (*case-insensitive*), token verifikasi link email disimpan ter-hash di tabel `email_verification_tokens` (berlaku 60 menit), `reset_token` dipindah ke tabel `password_reset_tokens`; `role` (`admin`, `member`, `user`), `status` (`aktif`, `nonaktif`). |
 | `lapangans` | `lapangan` | Kolom sama (`nama_lapangan`, `tipe`, `harga_per_jam`, `harga_per_jam_member`, `deskripsi`, `foto`, `status`). |
 | `jam_operasionals` | `jam_operasional` | Tambah UNIQUE KEY pada `hari` (`Senin`–`Minggu`). |
 | `jadwal_waktus` | `jadwal_waktu` | Tambah UNIQUE KEY `(lapangan_id, jam_mulai, jam_selesai)`. |
@@ -465,10 +465,10 @@ erDiagram
 | Method | Endpoint | Akses | Deskripsi |
 |---|---|---|---|
 | `GET` | `/sanctum/csrf-cookie` | Publik | Mengambil cookie CSRF sebelum request mutasi. |
-| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru & kirim OTP 6 digit. |
-| `GET` | `/api/v1/auth/check-availability?username=...&email=...` | Publik (throttle) | Cek keunikan username/email. |
-| `POST` | `/api/v1/auth/verify-otp` | Publik (throttle) | Verifikasi kode OTP 6 digit. |
-| `POST` | `/api/v1/auth/resend-otp` | Publik (throttle) | Kirim ulang kode OTP. |
+| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru (unik username) & kirim link verifikasi email. |
+| `GET` | `/api/v1/auth/check-availability?username=...&email=...` | Publik (throttle) | Cek keunikan username (*case-insensitive*) dan email di database. |
+| `POST` | `/api/v1/auth/verify-email` | Publik (throttle) | Verifikasi token link email (berlaku 60 menit) & aktifkan akun. |
+| `POST` | `/api/v1/auth/resend-verification` | Publik (throttle) | Kirim ulang link verifikasi ke email pendaftar. |
 | `POST` | `/api/v1/auth/login` | Publik (throttle) | Login via email/username + password (set Sanctum cookie). |
 | `POST` | `/api/v1/auth/logout` | Auth | Logout & invalidate session. |
 | `POST` | `/api/v1/auth/forgot-password` | Publik (throttle) | Kirim link reset password ke email. |
@@ -734,7 +734,7 @@ BookLapanganBaru/
     ├── src/
     │   ├── app/
     │   │   ├── (public)/            # Landing page, lapangan/booking, member, kontak
-    │   │   ├── (auth)/              # login, register, verify-otp, forgot-password, reset-password
+    │   │   ├── (auth)/              # login, register, verifikasi-email, lupa-password, reset-password
     │   │   ├── (user)/              # dashboard, checkout (produk-tambahan, pembayaran), riwayat
     │   │   └── admin/               # panel admin lengkap
     │   ├── components/
@@ -764,7 +764,7 @@ BookLapanganBaru/
 | `/member` | `member/member.php` | Publik (wizard: Auth) | `F-MBR-01` |
 | `/login` | `auth/login.php` | Guest | `F-AUTH-02` |
 | `/register` | `auth/register.php` | Guest | `F-AUTH-01` |
-| `/verifikasi-otp` | `auth/verify.php`, `auth/resend.php` | Guest | `F-AUTH-01` |
+| `/verifikasi-email` | `auth/verify.php`, `auth/resend.php` | Guest | `F-AUTH-01` |
 | `/lupa-password` | `auth/forgot.php` | Guest | `F-AUTH-03` |
 | `/reset-password` | `auth/reset_password.php` | Guest | `F-AUTH-03` |
 | `/dashboard` | `DashPengguna.php` | User/Member | `F-USR-01`, `F-USR-02` |

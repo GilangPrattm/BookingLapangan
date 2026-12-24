@@ -61,19 +61,15 @@ Gunakan salah satu opsi (disarankan **Opsi A** untuk awal karena paling sederhan
   - `SANCTUM_STATEFUL_DOMAINS=booklapangan.test`
   - `SESSION_DOMAIN=.booklapangan.test`
 
-### 2.3 Menjalankan di Lokal (3 Terminal Terpisah)
+### 2.3 Menjalankan di Lokal
 1. **Pastikan MySQL aktif** dari aplikasi Laragon (*Start All* atau aktifkan MySQL saja).
-2. **Terminal 1 — Backend Laravel:**
+2. Dari root proyek, jalankan backend Laravel dan frontend Next.js bersamaan:
    ```powershell
-   cd C:\laragon\www\BookLapanganBaru\backend
-   php artisan serve --host=localhost --port=8000
-   ```
-3. **Terminal 2 — Frontend Next.js:**
-   ```powershell
-   cd C:\laragon\www\BookLapanganBaru\frontend
+   cd C:\laragon\www\BookLapanganBaru
    npm run dev
    ```
-4. **Terminal 3 — Scheduler (saat menguji auto-release hold / selesai otomatis):**
+   Frontend tersedia di `http://localhost:3000`, backend di `http://localhost:8000`. Tekan `Ctrl+C` untuk menghentikan keduanya.
+3. **Scheduler (hanya saat menguji auto-release hold / selesai otomatis)** tetap dijalankan di terminal terpisah:
    ```powershell
    cd C:\laragon\www\BookLapanganBaru\backend
    php artisan schedule:work

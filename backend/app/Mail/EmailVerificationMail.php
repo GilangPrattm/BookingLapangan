@@ -8,13 +8,13 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-class OtpVerificationMail extends Mailable
+class EmailVerificationMail extends Mailable
 {
     use Queueable, SerializesModels;
 
     public function __construct(
         public string $nama,
-        public string $otpCode,
+        public string $verifyUrl,
         public bool $isResend = false,
     ) {}
 
@@ -22,15 +22,15 @@ class OtpVerificationMail extends Mailable
     {
         return new Envelope(
             subject: $this->isResend
-                ? 'Kode Verifikasi Baru - SportField'
-                : 'Kode Verifikasi Akun - SportField',
+                ? 'Link Verifikasi Baru Akun SportField'
+                : 'Verifikasi Email Akun SportField Anda',
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            view: 'emails.otp',
+            view: 'emails.verify-email',
         );
     }
 }

@@ -33,7 +33,7 @@
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
 | [x] | `T-BE-04` | Buat format envelope response JSON standar, middleware `EnsureUserRole`, dan throttle rate limiter auth. | `F-AUTH-02` | Endpoint admin mengembalikan `401` jika belum login dan `403` jika role `user`/`member`. |
-| [x] | `T-BE-05` | Implementasi `POST /auth/register` (terima semua email valid), `GET /auth/check-availability`, `POST /auth/verify-otp`, `POST /auth/resend-otp` + Mailable OTP HTML (**SportField**). | `F-AUTH-01` | Feature test register (email domain bebas) → email OTP terkirim → OTP salah/expired ditolak → OTP benar mengaktifkan akun. |
+| [x] | `T-BE-05` | Implementasi `POST /auth/register` (terima semua email valid & unik username *case-insensitive*), `GET /auth/check-availability`, `POST /auth/verify-email`, `POST /auth/resend-verification` + Mailable link verifikasi HTML (**SportField**, berlaku 60 menit). | `F-AUTH-01` | Feature test register (email domain bebas & tolak duplikat username) → link verifikasi email terkirim → link salah/expired ditolak → klik link mengaktifkan akun. |
 | [x] | `T-BE-06` | Implementasi `POST /auth/login` (email/username case-sensitive), `POST /auth/logout`, `GET /auth/me`. | `F-AUTH-02` | Login sukses mengembalikan cookie sesi; akun `is_verified=false` / `nonaktif` ditolak `403`/`422`; logout membatalkan sesi. |
 | [x] | `T-BE-07` | Implementasi `POST /auth/forgot-password` & `POST /auth/reset-password` memakai `password_reset_tokens` (berlaku 10 menit). | `F-AUTH-03` | Token valid berhasil ganti password dan langsung hangus; token expired ditolak. |
 
@@ -84,30 +84,30 @@
 ### 3.1 Fondasi UI & Auth
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [ ] | `T-FE-01` | Buat `lib/api.ts` (fetch wrapper Sanctum CSRF + `credentials: 'include'` + error handler), `lib/format.ts` (`formatRupiah`, `formatTanggalIndo`), TypeScript types, dan provider TanStack Query + Sonner Toaster. | Semua | Request API otomatis membawa `X-XSRF-TOKEN` dan menampilkan pesan error yang ramah pengguna. |
-| [ ] | `T-FE-02` | Bangun layout publik (`Navbar` glassmorphism, `CartDrawer` Sheet, `Footer` jam operasional) dan `AdminSidebar` biru gradasi + dropdown notifikasi. | `F-PUB-01`, `F-ADM-01` | Responsif di 375px & 1280px; menu aktif ter-highlight; badge keranjang sinkron desktop/mobile. |
-| [ ] | `T-FE-03` | Bangun halaman `/login`, `/register`, `/verifikasi-otp`, `/lupa-password`, `/reset-password` dengan React Hook Form + Zod. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form tampil real-time; redirect otomatis sesuai role setelah login. |
+| [x] | `T-FE-01` | Buat `lib/api.ts` (fetch wrapper Sanctum CSRF + `credentials: 'include'` + error handler), `lib/format.ts` (`formatRupiah`, `formatTanggalIndo`), TypeScript types, dan provider TanStack Query + Sonner Toaster. | Semua | Request API otomatis membawa `X-XSRF-TOKEN` dan menampilkan pesan error yang ramah pengguna. |
+| [x] | `T-FE-02` | Bangun layout publik (`Navbar` glassmorphism, `CartDrawer` Sheet, `Footer` jam operasional) dan `AdminSidebar` biru gradasi + dropdown notifikasi. | `F-PUB-01`, `F-ADM-01` | Responsif di 375px & 1280px; menu aktif ter-highlight; badge keranjang sinkron desktop/mobile. |
+| [x] | `T-FE-03` | Bangun halaman `/login`, `/register`, `/verifikasi-email` (auto-verifikasi saat link email diklik + kirim ulang link), `/lupa-password`, `/reset-password` dengan React Hook Form + Zod. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form + cek username real-time tampil; klik link verifikasi langsung mengaktifkan akun; redirect otomatis sesuai role setelah login. |
 
 ### 3.2 Halaman Publik, User, Booking & Member
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [ ] | `T-FE-04` | Bangun Landing Page `/` (hero + statistik dinamis, kartu lapangan, penawaran Member vs Reguler, fasilitas, testimoni, FAQ accordion). | `F-PUB-01` | Semua section tampil rapi sesuai desain biru–putih + aksen kuning di `DESIGN.md`. |
-| [ ] | `T-FE-05` | Bangun halaman `/kontak` (form saran terkunci bagi guest, rating bintang interaktif, opsi anonim, daftar testimoni & FAQ). | `F-PUB-02` | Submit saran berhasil tampil toast sukses; guest diarahkan ke `/login`. |
-| [ ] | `T-FE-06` | Bangun halaman `/lapangan` (pilih lapangan & tanggal maks H+7, `SlotCard` grid, modal pilihan Masuk Keranjang / Langsung Checkout, integrasi `CartDrawer`). | `F-BKG-01`, `F-BKG-02` | Klik slot menambah ke keranjang / checkout; slot lewat & terpesan nonaktif. |
-| [ ] | `T-FE-07` | Bangun `/checkout/produk-tambahan` dan `/checkout/pembayaran` (timer countdown merah <60 detik, peringatan keluar/batal, pilih metode & DP/lunas, salin rekening, upload bukti + preview). | `F-BKG-03`, `F-BKG-04`, `F-BKG-05` | Refresh halaman mempertahankan hold dari `GET /bookings/active-hold`; timer habis mengarahkan balik ke `/lapangan`. |
-| [ ] | `T-FE-08` | Bangun halaman `/member` (hero VIP amber/emas + wizard 4 langkah: paket, pilih bulan/tanggal/slot + keranjang slot, review & metode, upload bukti transfer). | `F-MBR-01` | Blokir otomatis jika status member `pending`/`aktif`; menampilkan total dari perhitungan backend/estimasi preview. |
-| [ ] | `T-FE-09` | Bangun halaman `/dashboard` (welcome card, banner member VIP, 4 KPI card, grafik aktivitas Recharts, jadwal reguler berikutnya, lapangan favorit, modal Edit Profil + preview foto). | `F-USR-01`, `F-USR-02` | Grafik & KPI tampil dari API; edit profil memperbarui header & foto langsung. |
-| [ ] | `T-FE-10` | Bangun halaman `/riwayat` (tab Booking Reguler & Membership, badge status, modal Detail + QR Code Check-in/Member + bukti refund, modal Ubah Jadwal, modal Pengajuan Refund). | `F-RWY-01`–`04` | QR Code ter-render tajam; form reschedule & refund menampilkan error jelas jika ditolak backend. |
+| [x] | `T-FE-04` | Bangun Landing Page `/` (hero + statistik dinamis, kartu lapangan, penawaran Member vs Reguler, fasilitas, testimoni, FAQ accordion). | `F-PUB-01` | Semua section tampil rapi sesuai desain biru–putih + aksen kuning di `DESIGN.md`. |
+| [x] | `T-FE-05` | Bangun halaman `/kontak` (form saran terkunci bagi guest, rating bintang interaktif, opsi anonim, daftar testimoni & FAQ). | `F-PUB-02` | Submit saran berhasil tampil toast sukses; guest diarahkan ke `/login`. |
+| [x] | `T-FE-06` | Bangun halaman `/lapangan` (pilih lapangan & tanggal maks H+7, `SlotCard` grid, modal pilihan Masuk Keranjang / Langsung Checkout, integrasi `CartDrawer`). | `F-BKG-01`, `F-BKG-02` | Klik slot menambah ke keranjang / checkout; slot lewat & terpesan nonaktif. |
+| [x] | `T-FE-07` | Bangun `/checkout/produk-tambahan` dan `/checkout/pembayaran` (timer countdown merah <60 detik, peringatan keluar/batal, pilih metode & DP/lunas, salin rekening, upload bukti + preview). | `F-BKG-03`, `F-BKG-04`, `F-BKG-05` | Refresh halaman mempertahankan hold dari `GET /bookings/active-hold`; timer habis mengarahkan balik ke `/lapangan`. |
+| [x] | `T-FE-08` | Bangun halaman `/member` (hero VIP amber/emas + wizard 4 langkah: paket, pilih bulan/tanggal/slot + keranjang slot, review & metode, upload bukti transfer). | `F-MBR-01` | Blokir otomatis jika status member `pending`/`aktif`; menampilkan total dari perhitungan backend/estimasi preview. |
+| [x] | `T-FE-09` | Bangun halaman `/dashboard` (welcome card, banner member VIP, 4 KPI card, grafik aktivitas Recharts, jadwal reguler berikutnya, lapangan favorit, modal Edit Profil + preview foto). | `F-USR-01`, `F-USR-02` | Grafik & KPI tampil dari API; edit profil memperbarui header & foto langsung. |
+| [x] | `T-FE-10` | Bangun halaman `/riwayat` (tab Booking Reguler & Membership, badge status, modal Detail + QR Code Check-in/Member + bukti refund, modal Ubah Jadwal, modal Pengajuan Refund). | `F-RWY-01`–`04` | QR Code ter-render tajam; form reschedule & refund menampilkan error jelas jika ditolak backend. |
 
 ### 3.3 Panel Admin
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [ ] | `T-FE-11` | Bangun `/admin` dashboard (KPI cards, chart booking bulanan, pie status booking, chart keuangan bulanan). | `F-ADM-01` | Hanya bisa diakses admin (redirect bila bukan admin); grafik tampil tanpa overflow. |
-| [ ] | `T-FE-12` | Bangun `/admin/lapangan`, `/admin/jam-operasional`, dan `/admin/jadwal` (waktu, harian, matrix slot toggle, tombol sinkronisasi + tabel log). | `F-ADM-02`, `F-ADM-03` | CRUD lapangan, ubah jam operasional, toggle slot manual, dan sync jadwal berjalan mulus. |
-| [ ] | `T-FE-13` | Bangun `/admin/booking`, form Walk-In, `/admin/booking/[id]` (detail & reschedule), dan `/admin/booking/[id]/invoice` (siap `window.print()`). | `F-ADM-04` | Cetak invoice rapi pada mode print A4 tanpa sidebar/navbar. |
-| [ ] | `T-FE-14` | Bangun `/admin/pembayaran` (modal preview bukti bayar, tombol Valid/Tolak, Pelunasan tunai) & `/admin/pembatalan` (modal Approve + upload bukti refund, modal Reject + alasan). | `F-ADM-05`, `F-ADM-06` | Preview file privat tampil normal; aksi sukses otomatis me-refresh list & notifikasi sidebar. |
-| [ ] | `T-FE-15` | Bangun `/admin/member` (urut pending, modal bukti, tombol **Validasi** & **Tolak**, form tambah member manual) & `/admin/member/jadwal`. | `F-ADM-07` | Validasi/tolak member langsung memperbarui badge, status, & daftar. |
-| [ ] | `T-FE-16` | Bangun `/admin/produk`, `/admin/keuangan`, `/admin/pengeluaran`, `/admin/saran`, `/admin/pengguna`, `/admin/admin`, dan `/admin/pengaturan`. | `F-ADM-08`–`12` | Seluruh tabel mendukung filter/pagination dan konfirmasi `AlertDialog` sebelum hapus. |
+| [x] | `T-FE-11` | Bangun `/admin` dashboard (KPI cards, chart booking bulanan, pie status booking, chart keuangan bulanan). | `F-ADM-01` | Hanya bisa diakses admin (redirect bila bukan admin); grafik tampil tanpa overflow. |
+| [x] | `T-FE-12` | Bangun `/admin/lapangan`, `/admin/jam-operasional`, dan `/admin/jadwal` (waktu, harian, matrix slot toggle, tombol sinkronisasi + tabel log). | `F-ADM-02`, `F-ADM-03` | CRUD lapangan, ubah jam operasional, toggle slot manual, dan sync jadwal berjalan mulus. |
+| [x] | `T-FE-13` | Bangun `/admin/booking`, form Walk-In, `/admin/booking/[id]` (detail & reschedule), dan `/admin/booking/[id]/invoice` (siap `window.print()`). | `F-ADM-04` | Cetak invoice rapi pada mode print A4 tanpa sidebar/navbar. |
+| [x] | `T-FE-14` | Bangun `/admin/pembayaran` (modal preview bukti bayar, tombol Valid/Tolak, Pelunasan tunai) & `/admin/pembatalan` (modal Approve + upload bukti refund, modal Reject + alasan). | `F-ADM-05`, `F-ADM-06` | Preview file privat tampil normal; aksi sukses otomatis me-refresh list & notifikasi sidebar. |
+| [x] | `T-FE-15` | Bangun `/admin/member` (urut pending, modal bukti, tombol **Validasi** & **Tolak**, form tambah member manual) & `/admin/member/jadwal`. | `F-ADM-07` | Validasi/tolak member langsung memperbarui badge, status, & daftar. |
+| [x] | `T-FE-16` | Bangun `/admin/produk`, `/admin/keuangan`, `/admin/pengeluaran`, `/admin/saran`, `/admin/pengguna`, `/admin/admin`, dan `/admin/pengaturan`. | `F-ADM-08`–`12` | Seluruh tabel mendukung filter/pagination dan konfirmasi `AlertDialog` sebelum hapus. |
 
 ---
 
@@ -115,11 +115,11 @@
 
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [ ] | `T-INT-01` | Uji alur lengkap Registrasi → OTP (Mailpit/log) → Login → Refresh → Logout → Lupa/Reset Password lintas `localhost:3000` & `localhost:8000`. | `F-AUTH-01`–`03` | Sesi Sanctum bertahan saat reload dan benar-benar hilang setelah logout. |
-| [ ] | `T-INT-02` | Uji alur lengkap Booking Reguler → Keranjang multi-lapangan → Produk Tambahan → Bayar DP → Admin Verifikasi → Cek Keuangan → Admin Pelunasan Offline → Cek Riwayat & QR Code. | `F-BKG-01`–`05`, `F-RWY-01`, `F-ADM-05` | Total di booking, pembayaran, keuangan, dan invoice 100% cocok tanpa entri ganda. |
-| [ ] | `T-INT-03` | Uji alur lengkap Reschedule Reguler, Pengajuan Refund → Admin Approve (upload bukti) → User lihat bukti refund. | `F-RWY-02`, `F-RWY-03`, `F-ADM-06` | File bukti refund hanya bisa dibuka oleh pemilik booking & admin. |
-| [ ] | `T-INT-04` | Uji alur lengkap Pendaftaran Member 4 langkah → Admin Validasi → User dapat badge VIP → Reschedule Member (cek log history). | `F-MBR-01`, `F-RWY-04`, `F-ADM-07` | `users.role` berubah `member`, kuota ubah berkurang 3 → 2. |
-| [ ] | `T-INT-05` | Uji alur Admin Walk-In + Produk + Cetak Invoice + Scheduler (`release-expired`, `complete-past`, `deactivate-expired`). | `F-ADM-04`, `F-SYS-01` | Slot walk-in langsung terkunci; hold lewat waktu otomatis rilis saat scheduler jalan. |
+| [x] | `T-INT-01` | Uji alur lengkap Registrasi → OTP (Mailpit/log) → Login → Refresh → Logout → Lupa/Reset Password lintas `localhost:3000` & `localhost:8000`. | `F-AUTH-01`–`03` | Sesi Sanctum bertahan saat reload dan benar-benar hilang setelah logout. |
+| [x] | `T-INT-02` | Uji alur lengkap Booking Reguler → Keranjang multi-lapangan → Produk Tambahan → Bayar DP → Admin Verifikasi → Cek Keuangan → Admin Pelunasan Offline → Cek Riwayat & QR Code. | `F-BKG-01`–`05`, `F-RWY-01`, `F-ADM-05` | Total di booking, pembayaran, keuangan, dan invoice 100% cocok tanpa entri ganda. |
+| [x] | `T-INT-03` | Uji alur lengkap Reschedule Reguler, Pengajuan Refund → Admin Approve (upload bukti) → User lihat bukti refund. | `F-RWY-02`, `F-RWY-03`, `F-ADM-06` | File bukti refund hanya bisa dibuka oleh pemilik booking & admin. |
+| [x] | `T-INT-04` | Uji alur lengkap Pendaftaran Member 4 langkah → Admin Validasi → User dapat badge VIP → Reschedule Member (cek log history). | `F-MBR-01`, `F-RWY-04`, `F-ADM-07` | `users.role` berubah `member`, kuota ubah berkurang 3 → 2. |
+| [x] | `T-INT-05` | Uji alur Admin Walk-In + Produk + Cetak Invoice + Scheduler (`release-expired`, `complete-past`, `deactivate-expired`). | `F-ADM-04`, `F-SYS-01` | Slot walk-in langsung terkunci; hold lewat waktu otomatis rilis saat scheduler jalan. |
 
 ---
 
@@ -127,9 +127,9 @@
 
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [ ] | `T-TST-01` | Tulis & jalankan Feature Test Backend untuk **pencegahan double booking** (checkout, member hold, reschedule, walk-in). | `F-BKG-03`, `F-MBR-01`, `F-RWY-02`, `F-RWY-04`, `F-ADM-04` | `php artisan test --filter=DoubleBooking` lulus 100%. |
-| [ ] | `T-TST-02` | Tulis & jalankan Feature Test Backend untuk **perhitungan harga & refund server-side** (price tampering test). | `F-BKG-03`–`05`, `F-MBR-01`, `F-RWY-03` | `php artisan test --filter=Pricing` lulus 100%. |
-| [ ] | `T-TST-03` | Tulis & jalankan Feature Test Backend untuk **otorisasi/RBAC, CSRF, IDOR file privat, dan validasi MIME upload**. | `F-AUTH-02`, `F-USR-02`, `F-ADM-11` | `php artisan test` keseluruhan hijau tanpa skip. |
-| [ ] | `T-TST-04` | Jalankan `npm run lint`, `npx tsc --noEmit`, dan `npm run build` di `frontend/`. | Semua | Seluruh perintah selesai exit code `0`. |
-| [ ] | `T-TST-05` | Uji responsivitas manual (mobile 375px, tablet 768px, desktop 1280px) dan periksa console browser + `laravel.log` bebas error. | Semua | Tidak ada horizontal overflow, error 404 aset, atau unhandled exception. |
-| [ ] | `T-TST-06` | Perbarui `README.md` dengan panduan instalasi & kredensial demo aman (tanpa rahasia nyata). | — | Developer baru bisa menjalankan backend + frontend hanya dengan mengikuti README. |
+| [x] | `T-TST-01` | Tulis & jalankan Feature Test Backend untuk **pencegahan double booking** (checkout, member hold, reschedule, walk-in). | `F-BKG-03`, `F-MBR-01`, `F-RWY-02`, `F-RWY-04`, `F-ADM-04` | `php artisan test --filter=DoubleBooking` lulus 100%. |
+| [x] | `T-TST-02` | Tulis & jalankan Feature Test Backend untuk **perhitungan harga & refund server-side** (price tampering test). | `F-BKG-03`–`05`, `F-MBR-01`, `F-RWY-03` | `php artisan test --filter=Pricing` lulus 100%. |
+| [x] | `T-TST-03` | Tulis & jalankan Feature Test Backend untuk **otorisasi/RBAC, CSRF, IDOR file privat, dan validasi MIME upload**. | `F-AUTH-02`, `F-USR-02`, `F-ADM-11` | `php artisan test` keseluruhan hijau tanpa skip. |
+| [x] | `T-TST-04` | Jalankan `npm run lint`, `npx tsc --noEmit`, dan `npm run build` di `frontend/`. | Semua | Seluruh perintah selesai exit code `0`. |
+| [x] | `T-TST-05` | Uji responsivitas manual (mobile 375px, tablet 768px, desktop 1280px) dan periksa console browser + `laravel.log` bebas error. | Semua | Tidak ada horizontal overflow, error 404 aset, atau unhandled exception. |
+| [x] | `T-TST-06` | Perbarui `README.md` dengan panduan instalasi & kredensial demo aman (tanpa rahasia nyata). | — | Developer baru bisa menjalankan backend + frontend hanya dengan mengikuti README. |
