@@ -69,8 +69,14 @@ Sebelum menulis kode, mengubah skema database, atau memberi keputusan teknis, **
 
 ## 6. Cara Melapor Setelah Menyelesaikan Tugas
 
+### 6.1 Auto-Commit Setelah Verifikasi
+- Setiap kali menyelesaikan suatu perubahan/tugas dan **lulus verifikasi** (`php artisan test` untuk backend dan/atau `npm run lint`, `tsc --noEmit`, `npm run build` untuk frontend sesuai cakupan perubahan), **langsung lakukan `git add` + `git commit`** menggunakan format Conventional Commits (`feat(...)`, `fix(...)`, `docs`, `test(...)`, `chore`).
+- Selalu periksa `git status --short` sebelum commit agar file terlarang (`.env`, `.env.local`, `vendor/`, `node_modules/`, `.next/`, `storage/app/private/`) tidak ikut ter-commit.
+- Jangan melakukan `git push` otomatis kecuali pemilik proyek memintanya secara eksplisit.
+
+### 6.2 Format Laporan
 Setiap kali selesai mengerjakan satu tugas (atau batch tugas kecil), laporkan dengan struktur singkat ini:
-1. **Ringkasan hasil:** Apa yang dikerjakan dan ID TODO / ID Fitur PRD terkait.
+1. **Ringkasan hasil:** Apa yang dikerjakan, ID TODO / ID Fitur PRD terkait, dan **hash commit Git** terbaru.
 2. **File yang dibuat/diubah:** Gunakan tautan file yang jelas.
 3. **Hasil verifikasi:** Perintah tes/build/lint yang dijalankan beserta hasilnya.
 4. **Catatan mentor (jika menyentuh JS/Next.js/React):** 1–3 kalimat penjelasan konsep baru agar pemilik proyek makin paham.

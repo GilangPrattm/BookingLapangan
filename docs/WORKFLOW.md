@@ -108,6 +108,11 @@ feat(frontend): buat halaman pilih slot lapangan dengan TanStack Query
 **Larangan Git:**
 - Jangan commit `.env`, `.env.local`, `vendor/`, `node_modules/`, `.next/`, atau file upload pengguna di `storage/app/private/`.
 
+### 3.3 Kebijakan Auto-Commit AI Agent
+- Setiap perubahan yang telah selesai dikerjakan dan **lulus verifikasi** wajib langsung di-commit ke Git (`git add` lalu `git commit` dengan format Conventional Commits) tanpa menunggu instruksi commit terpisah.
+- Sebelum commit, periksa `git status --short` untuk memastikan tidak ada file rahasia atau hasil build lokal yang ikut masuk.
+- `git push` tetap hanya dijalankan saat diminta oleh pemilik proyek.
+
 ---
 
 ## 4. Strategi Testing
