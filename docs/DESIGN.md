@@ -485,7 +485,9 @@ erDiagram
 #### D. Booking Reguler & Pembayaran (`F-BKG-02`–`05`)
 | Method | Endpoint | Akses | Deskripsi |
 |---|---|---|---|
-| `POST` | `/api/v1/bookings/checkout` | Auth | Mengunci slot (transaction + `lockForUpdate`), membuat booking `hold` per lapangan, menghitung subtotal di backend. |
+| `POST` | `/api/v1/bookings/slots/hold` | Auth | Kunci 1 slot reguler saat klik jam (`DB::transaction()` + `lockForUpdate()`, hold **7 menit**). |
+| `POST` | `/api/v1/bookings/slots/unhold` | Auth | Lepas 1 slot reguler yang sedang di-hold user sendiri. |
+| `POST` | `/api/v1/bookings/checkout` | Auth | Mengunci slot (transaction + `lockForUpdate`), membuat booking `hold` per lapangan, menghitung subtotal di backend (kompatibel dengan hold per klik). |
 | `GET` | `/api/v1/bookings/active-hold` | Auth | Mengambil daftar booking `hold` aktif milik user beserta sisa waktu (`expired_at`). |
 | `POST` | `/api/v1/bookings/hold/cancel` | Auth | Melepas slot & menghapus booking `hold` milik user. |
 | `POST` | `/api/v1/bookings/hold/payment` | Auth | Submit pembayaran (`multipart/form-data`): `booking_ids[]`, `produk_ids[]`, `metode_pembayaran` (`qris`/`bca`/`mandiri`), `payment_type` (`lunas`/`dp`), `bukti_pembayaran`. |

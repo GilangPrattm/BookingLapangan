@@ -6,17 +6,25 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->string('email')->unique();
+            $table->string('nama', 150);
+            $table->string('username', 100)->unique();
+            $table->string('email', 200)->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('password')->nullable(); // nullable untuk kesiapan Google Login di tahap lanjutan
+            $table->string('no_hp', 25)->nullable();
+            $table->string('foto_profil')->nullable();
+            $table->string('pekerjaan', 100)->nullable();
+            $table->string('pekerjaan_lain', 150)->nullable();
+            $table->string('otp_code', 10)->nullable();
+            $table->dateTime('otp_expires_at')->nullable();
+            $table->boolean('is_verified')->default(false);
+            $table->enum('role', ['admin', 'member', 'user'])->default('user');
+            $table->enum('status', ['aktif', 'nonaktif'])->default('aktif');
+            $table->dateTime('last_login_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });
@@ -37,9 +45,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('users');
