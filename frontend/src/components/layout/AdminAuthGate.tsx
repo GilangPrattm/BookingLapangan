@@ -25,7 +25,7 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
 
   if (isLoading || !user || user.role !== 'admin') {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f6f8fb] text-slate-600">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-[#f6f8fb] text-slate-600">
         <Loader2 className="h-7 w-7 animate-spin text-[#0b63d6]" />
         <p className="text-sm font-medium">Memverifikasi akses Admin...</p>
       </div>

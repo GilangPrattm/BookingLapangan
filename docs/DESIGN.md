@@ -826,10 +826,17 @@ Diambil langsung dari `index.php` dan `header.php` (dimuat via `next/font/google
 
 ### 8.3 Komponen UI Utama (shadcn/ui)
 
-- **Navigasi & Layout:** Sticky header glassmorphism (`bg-white/80 backdrop-blur-md`), `Sheet` untuk keranjang & menu mobile, Sidebar biru collapsible untuk Admin.
-- **Kartu & Data:** `Card` (`rounded-2xl` shadow lembut), `Badge` status pill, `Table` + pagination + search filter untuk halaman admin, `Tabs` (Reguler vs Membership di Riwayat).
-- **Interaksi & Form:** `Dialog` / `AlertDialog` (menggantikan SweetAlert2 untuk konfirmasi & modal detail/QR), `Form` (React Hook Form + Zod), `Select`, `Input`, `Textarea`, `Checkbox`, `RadioGroup`, `Calendar`/Date picker, `Sonner` (toast notifikasi).
+- **Navigasi & Layout:** Sticky header glassmorphism (`bg-white/80 backdrop-blur-md`, `z-100`), `Sheet` (`z-200`/`210`) untuk keranjang & menu mobile, Sidebar biru collapsible untuk Admin.
+- **Kartu & Data:** `Card` (`rounded-2xl` / `rounded-3xl` shadow lembut), `Badge` status pill, `Table` + pagination + search filter untuk halaman admin, `Tabs` (Reguler vs Membership di Riwayat), `Skeleton` shimmer murni GPU (`transform`).
+- **Interaksi & Form:** `Dialog` / `AlertDialog` (`z-300`), `DropdownMenu` / `Select` (`z-350`), `Form` (React Hook Form + Zod), `Sonner` toast (`z-500`).
 - **Komponen Khusus Domain:** `SlotCard` (tersedia / dipilih / dipesan / lewat), `HoldCountdownBadge` (berubah merah & berkedip saat < 60 detik), `PaymentInstructionCard` (QRIS / rekening + tombol salin), `MemberWizardStepper` (4 langkah), `QrTicketModal`.
+
+### 8.4 Kontrak Layout, Viewport, Z-Index & Animasi
+
+- **Landing Asimetris:** Seksi publik memakai grid asimetris 12 kolom (`7/5` bento zig-zag pada daftar lapangan, paket Member VIP vs Reguler, fasilitas, dan testimoni/FAQ) agar terhindar dari tampilan 3 kolom seragam dan otomatis collapse ke 1 kolom di `< 768px` tanpa horizontal overflow (`overflow-x: clip`).
+- **Viewport Mobile-Safe:** Halaman full-height menggunakan `min-h-[100dvh]` (bukan `100vh` / `h-screen`) serta batas lebar bacaan `max-w-[72ch]`.
+- **Kontrak Z-Index:** `base (0)` / `sticky-nav (100)` / `overlay (200–210)` / `modal (300–350)` / `toast (500)`.
+- **Performa Animasi:** Transisi spring (`stiffness: 120`, `damping: 20`), stagger list `120ms`, dan hover lift hanya menganimasikan `transform` & `opacity` tanpa memicu layout reflow.
 
 ---
 

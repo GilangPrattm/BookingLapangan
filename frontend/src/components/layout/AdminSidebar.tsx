@@ -273,11 +273,11 @@ export function AdminSidebarShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f6f8fb]">
+    <div className="flex min-h-[100dvh] bg-[#f6f8fb]">
       {/* Sidebar Desktop: Gradasi biru #0e5c91 -> #1874ad */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 bg-gradient-to-b from-[#0e5c91] to-[#1874ad] text-white shadow-lg transition-all duration-300 lg:block print:hidden',
+          'sticky top-0 hidden h-[100dvh] shrink-0 bg-gradient-to-b from-[#0e5c91] to-[#1874ad] text-white shadow-lg transition-all duration-300 lg:block print:hidden',
           collapsed ? 'w-20' : 'w-68'
         )}
       >
@@ -287,7 +287,7 @@ export function AdminSidebarShell({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar Admin */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 print:hidden">
+        <header className="sticky top-0 z-[100] flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 print:hidden">
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger

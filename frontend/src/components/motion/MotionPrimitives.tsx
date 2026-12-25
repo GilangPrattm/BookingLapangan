@@ -5,6 +5,12 @@ import type { ReactNode } from 'react';
 
 export const SPRING_TRANSITION = {
   type: 'spring' as const,
+  stiffness: 120,
+  damping: 20,
+};
+
+export const SPRING_TACTILE = {
+  type: 'spring' as const,
   stiffness: 340,
   damping: 26,
 };
@@ -20,7 +26,7 @@ interface RevealProps extends HTMLMotionProps<'div'> {
 export function MotionReveal({
   children,
   delay = 0,
-  y = 20,
+  y = 16,
   className,
   ...props
 }: RevealProps) {
@@ -30,7 +36,7 @@ export function MotionReveal({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: 0.52,
+        duration: 0.54,
         delay,
         ease: EASE_OUT_EXPO,
       }}
@@ -45,9 +51,11 @@ export function MotionReveal({
 export function MotionStaggerGrid({
   children,
   className,
+  stagger = 0.12,
 }: {
   children: ReactNode;
   className?: string;
+  stagger?: number;
 }) {
   return (
     <motion.div
@@ -58,7 +66,7 @@ export function MotionStaggerGrid({
         hidden: {},
         visible: {
           transition: {
-            staggerChildren: 0.06,
+            staggerChildren: stagger,
           },
         },
       }}
@@ -79,12 +87,13 @@ export function MotionStaggerItem({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 18, scale: 0.97 },
+        hidden: { opacity: 0, y: 16 },
         visible: {
           opacity: 1,
           y: 0,
-          scale: 1,
-          transition: { duration: 0.45, ease: EASE_OUT_EXPO },
+          transition: {
+            ...SPRING_TRANSITION,
+          },
         },
       }}
       className={className}
@@ -105,7 +114,7 @@ export function MotionTapCard({
 }) {
   return (
     <motion.div
-      whileHover={{ y: -4, transition: { duration: 0.22 } }}
+      whileHover={{ scale: 1.03, y: -4, transition: { duration: 0.2 } }}
       whileTap={{ scale: 0.985, transition: { duration: 0.12 } }}
       onClick={onClick}
       className={className}

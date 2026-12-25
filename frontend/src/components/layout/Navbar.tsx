@@ -74,7 +74,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-200/75 bg-white/85 backdrop-blur-md transition-shadow duration-300">
+    <header className="sticky top-0 z-[100] w-full border-b border-slate-200/75 bg-white/85 backdrop-blur-md transition-shadow duration-300">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Kiri: Hamburger (mobile) + Logo */}
         <div className="flex items-center gap-2.5">

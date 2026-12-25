@@ -14,7 +14,7 @@ function RedirectLegacyOtpContent() {
   }, [email, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f8fb] text-sm text-slate-500">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#f6f8fb] text-sm text-slate-500">
       Mengalihkan ke halaman verifikasi email...
     </div>
   );
@@ -24,7 +24,7 @@ export default function VerifikasiOtpPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f6f8fb] text-sm text-slate-500">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#f6f8fb] text-sm text-slate-500">
           Mengalihkan...
         </div>
       }

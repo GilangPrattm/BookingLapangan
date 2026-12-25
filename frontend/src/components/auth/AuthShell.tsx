@@ -17,7 +17,7 @@ export function AuthShell({
   badgeText = 'SportField Arena',
 }: AuthShellProps) {
   return (
-    <div className="relative flex min-h-screen bg-[#f6f8fb]">
+    <div className="relative flex min-h-[100dvh] bg-[#f6f8fb]">
       {/* Panel Visual Kiri (Desktop) - Minimalis & Rapi */}
       <aside className="relative hidden w-[40%] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b63d6] via-[#0953b8] to-[#073b87] p-10 text-white lg:flex">
         <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-65" />

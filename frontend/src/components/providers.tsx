@@ -35,6 +35,7 @@ export function Providers({ children }: { children: ReactNode }) {
             position="top-right"
             richColors
             closeButton
+            style={{ zIndex: 500 }}
             toastOptions={{
               classNames: {
                 toast:
