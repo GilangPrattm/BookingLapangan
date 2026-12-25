@@ -1,6 +1,8 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { cn } from 'cn';
@@ -11,17 +13,18 @@ import {
   CheckCircle2,
   Clock,
   Coffee,
+  CreditCard,
   Crown,
   Droplets,
-  Lock,
+  HelpCircle,
+  QrCode,
   ShieldCheck,
   ShowerHead,
   Sparkles,
   Star,
-  Trophy,
   Wifi,
-  Zap,
 } from 'lucide-react';
+import { HeroQuickBookingWidget } from '@/components/home/HeroQuickBookingWidget';
 import { PublicShell } from '@/components/layout/PublicShell';
 import {
   MotionReveal,
@@ -41,6 +44,66 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { formatRupiah } from '@/lib/format';
 import type { PublicHomeData } from '@/types/api';
+
+const BOOKING_STEPS = [
+  {
+    step: '01',
+    icon: CalendarCheck,
+    title: 'Pilih Lapangan & Ketuk Jam Main',
+    desc: 'Lihat jadwal kosong secara real-time. Begitu Anda mengetuk jam pilihan, slot langsung terkunci di server selama 7 menit (Reguler) atau 10 menit (Member) agar tidak diambil pemain lain.',
+  },
+  {
+    step: '02',
+    icon: CreditCard,
+    title: 'Tambah Perlengkapan & Bayar DP 50% / Lunas',
+    desc: 'Tambahkan shuttlecock atau minuman bila perlu, lalu selesaikan pembayaran ringan mulai DP 50% atau langsung Lunas via QRIS dan Transfer Bank.',
+  },
+  {
+    step: '03',
+    icon: QrCode,
+    title: 'Datang & Scan Tiket QR di Arena',
+    desc: 'Setelah terverifikasi, tiket booking dan QR Code langsung aktif di halaman Riwayat. Cukup tunjukkan ke petugas dan langsung main di lapangan.',
+  },
+] as const;
+
+const VIP_PACKAGES_PREVIEW = [
+  {
+    bulan: 1 as const,
+    label: '1 Bulan',
+    sesi: '4 Sesi Main',
+    highlight: 'Cocok untuk coba rutinitas mingguan',
+    perks: [
+      'Pilih 1 lapangan tetap + jadwal fleksibel (maks 1 sesi/minggu ISO)',
+      'Tarif Member VIP jauh lebih hemat dibanding tarif Reguler',
+      'Kunci slot lebih lama: 10 menit saat memilih jadwal',
+      'Kuota ubah jadwal hingga 3x selama masa aktif paket',
+    ],
+  },
+  {
+    bulan: 2 as const,
+    label: '2 Bulan',
+    sesi: '8 Sesi Main',
+    highlight: 'Favorit komunitas sparring rutin',
+    perks: [
+      'Amankan 8 jadwal latihan rutin lintas bulan sekaligus',
+      'Hemat besar di setiap sesi dibanding bayar per jam reguler',
+      'Kunci slot prioritas 10 menit tanpa khawatir diserobot',
+      'Kuota reschedule hingga 3x dalam masa aktif 2 bulan',
+    ],
+  },
+  {
+    bulan: 3 as const,
+    label: '3 Bulan',
+    sesi: '12 Sesi Main',
+    highlight: 'Nilai terbaik untuk klub & pemain tetap',
+    perks: [
+      'Jadwal aman selama 12 minggu penuh untuk tim atau klub',
+      'Tarif spesial Member VIP paling ekonomis di semua tipe court',
+      'Prioritas penguncian slot 10 menit langsung di server',
+      'Bebas ubah jadwal hingga 3x selama periode aktif',
+    ],
+  },
+] as const;
 
 function resolveFacilityIcon(iconKey: string) {
   const normalized = iconKey.toLowerCase();
@@ -87,8 +150,7 @@ function getCourtGridSpan(idx: number, total: number): string {
   if (remainingAfterLead === 2) return 'md:col-span-6 lg:col-span-6';
 
   const rel = idx - 2;
-  const isOddLast =
-    idx === total - 1 && remainingAfterLead % 2 === 1;
+  const isOddLast = idx === total - 1 && remainingAfterLead % 2 === 1;
   if (isOddLast) return 'md:col-span-12';
   return rel % 4 === 0 || rel % 4 === 3
     ? 'md:col-span-6 lg:col-span-7'
@@ -98,12 +160,22 @@ function getCourtGridSpan(idx: number, total: number): string {
 function getFacilityGridSpan(idx: number, total: number): string {
   const isOddLast = idx === total - 1 && total % 2 === 1;
   if (isOddLast) return 'md:col-span-12';
-  return idx % 4 === 0 || idx % 4 === 3
-    ? 'md:col-span-7'
-    : 'md:col-span-5';
+  return idx % 4 === 0 || idx % 4 === 3 ? 'md:col-span-7' : 'md:col-span-5';
+}
+
+function formatOperasionalDisplay(raw: string | undefined): string {
+  if (!raw) return '07:00 – 23:00';
+  if (raw === '07-23') return '07:00 – 23:00';
+  return raw;
 }
 
 export default function HomePage() {
+  const [courtFilter, setCourtFilter] = useState<'semua' | 'vip' | 'standar'>(
+    'semua'
+  );
+  const [priceView, setPriceView] = useState<'reguler' | 'member'>('reguler');
+  const [vipMonths, setVipMonths] = useState<1 | 2 | 3>(1);
+
   const { data, isLoading } = useQuery({
     queryKey: ['public', 'home'],
     queryFn: async () => {
@@ -114,50 +186,78 @@ export default function HomePage() {
   });
 
   const webConfig = data?.web_config;
-  const lapangans = data?.lapangans ?? [];
+  const lapangans = useMemo(() => data?.lapangans ?? [], [data?.lapangans]);
   const fasilitas = data?.fasilitas ?? [];
   const testimoni = data?.testimoni ?? [];
   const faqs = data?.faqs ?? [];
 
+  const hasVipAndNonVip = useMemo(() => {
+    const vipCount = lapangans.filter((l) =>
+      l.tipe.toLowerCase().includes('vip')
+    ).length;
+    return vipCount > 0 && vipCount < lapangans.length;
+  }, [lapangans]);
+
+  const filteredLapangans = useMemo(() => {
+    if (courtFilter === 'vip') {
+      return lapangans.filter((l) => l.tipe.toLowerCase().includes('vip'));
+    }
+    if (courtFilter === 'standar') {
+      return lapangans.filter((l) => !l.tipe.toLowerCase().includes('vip'));
+    }
+    return lapangans;
+  }, [courtFilter, lapangans]);
+
+  const selectedVipPreview =
+    VIP_PACKAGES_PREVIEW.find((p) => p.bulan === vipMonths) ??
+    VIP_PACKAGES_PREVIEW[0];
+
   return (
     <PublicShell>
-      {/* 1. HERO SECTION (Biru SportField + Gold Highlights, Komposisi Asimetris) */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0b63d6] via-[#094ea8] to-[#07377d] py-[clamp(3.75rem,7vw,5.75rem)] text-white">
-        <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-75" />
+      {/* 1. HERO SECTION: Foto Arena Nyata + Deep Blue Gradient + Widget Jadwal Live */}
+      <section className="relative overflow-hidden bg-[#062859] py-[clamp(2.75rem,5vw,4.5rem)] text-white">
+        <Image
+          src="/images/arena-hero.jpg"
+          alt="SportField Indoor Badminton Arena"
+          fill
+          priority
+          className="object-cover object-center opacity-40"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#051d42]/95 via-[#083c87]/86 to-[#0b63d6]/74" />
+        <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-45" />
         <div className="sf-animate-float pointer-events-none absolute -top-24 -right-20 h-80 w-80 rounded-full bg-[#facc15]/20 blur-3xl" />
-        <div className="sf-animate-float-reverse pointer-events-none absolute -bottom-24 -left-20 h-80 w-80 rounded-full bg-sky-300/20 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <div className="space-y-6 lg:col-span-7">
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+          {/* Kiri: Value Hook & Quick CTAs */}
+          <div className="space-y-5 lg:col-span-6">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={SPRING_TRANSITION}
-              className="inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-1.5 text-xs font-semibold text-[#facc15] ring-1 ring-white/20 backdrop-blur-xs"
+              className="inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-1.5 text-xs font-semibold text-[#facc15] ring-1 ring-white/25 backdrop-blur-xs"
             >
               <span className="sf-pulse-dot h-2 w-2 rounded-full bg-[#facc15]" />
-              Jadwal Real-Time &amp; Kunci Slot Otomatis
+              Booking Lapangan Badminton Online · Real-Time
             </motion.div>
 
             <motion.h1
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TRANSITION, delay: 0.08 }}
-              className="font-heading text-[clamp(2.25rem,4.6vw,3.5rem)] leading-[1.12] font-extrabold tracking-tight"
+              className="font-heading text-[clamp(2.15rem,4.3vw,3.45rem)] leading-[1.12] font-extrabold tracking-tight"
             >
-              Pesan Lapangan Badminton Tanpa Ribet,{' '}
-              <span className="text-[#facc15]">Langsung Kunci Jam Mainmu.</span>
+              Main Badminton Tanpa Antre,{' '}
+              <span className="text-[#facc15]">Kunci Jammu Sekarang.</span>
             </motion.h1>
 
             <motion.p
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TRANSITION, delay: 0.16 }}
-              className="max-w-[65ch] text-sm leading-[1.6] text-blue-100/90 sm:text-base"
+              className="max-w-[58ch] text-sm leading-[1.6] text-blue-100/90 sm:text-base"
             >
-              Pilih lapangan favorit, klik jam yang Anda mau—sistem langsung
-              mengunci slot agar tidak diambil pemain lain. Bayar DP 50% atau
-              Lunas langsung lewat QRIS &amp; transfer bank.
+              Cek langsung jadwal kosong di panel kanan, ketuk jam yang Anda
+              inginkan, dan amankan lapangan dengan DP ringan 50% atau Lunas.
             </motion.p>
 
             <motion.div
@@ -168,153 +268,200 @@ export default function HomePage() {
             >
               <Button size="lg" variant="vip" render={<Link href="/lapangan" />}>
                 <CalendarCheck />
-                Pesan Lapangan Sekarang
+                Pesan Lapangan
                 <ArrowRight className="group-hover/button:translate-x-1" />
               </Button>
               <Button
                 size="lg"
                 variant="outline"
-                className="border-amber-300/45 bg-white/10 text-white backdrop-blur-xs hover:bg-white hover:text-[#094ea8]"
+                className="border-white/35 bg-white/10 text-white backdrop-blur-xs hover:bg-white hover:text-[#094ea8]"
                 render={<Link href="/member" />}
               >
                 <Crown className="text-[#facc15]" />
-                Gabung Member VIP
+                Paket Member VIP
               </Button>
             </motion.div>
 
-            {/* Statistik Dinamis */}
+            {/* Ringkasan Arena Compact */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TRANSITION, delay: 0.32 }}
-              className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4"
+              className="grid grid-cols-3 gap-3 border-t border-white/15 pt-5"
             >
-              {[
-                {
-                  label: 'Lapangan Aktif',
-                  value: webConfig ? `${webConfig.total_lapangan} Court` : '4 Court',
-                },
-                {
-                  label: 'Operasional',
-                  value: webConfig?.jam_operasional?.includes('07')
-                    ? '07:00 – 23:00'
-                    : webConfig?.jam_operasional ?? '07:00 – 23:00',
-                },
-                {
-                  label: 'Minimal DP',
-                  value: `${webConfig?.min_dp_persen ?? 50}%`,
-                },
-                {
-                  label: 'Kunci Slot',
-                  value: '7 Menit Hold',
-                },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur-xs"
-                >
-                  <p className="text-[11px] font-medium text-blue-100/80">
-                    {stat.label}
-                  </p>
-                  <p className="mt-0.5 font-heading text-sm font-extrabold text-white sm:text-base">
-                    {stat.value}
-                  </p>
-                </div>
-              ))}
+              <div>
+                <p className="font-heading text-lg font-extrabold text-white sm:text-xl">
+                  {webConfig ? `${webConfig.total_lapangan} Court` : '4 Court'}
+                </p>
+                <p className="text-[11px] font-medium text-blue-100/80">
+                  Karpet Standar BWF
+                </p>
+              </div>
+              <div>
+                <p className="font-heading text-lg font-extrabold text-[#facc15] sm:text-xl">
+                  {formatOperasionalDisplay(webConfig?.jam_operasional)}
+                </p>
+                <p className="text-[11px] font-medium text-blue-100/80">
+                  Buka Setiap Hari
+                </p>
+              </div>
+              <div>
+                <p className="font-heading text-lg font-extrabold text-white sm:text-xl">
+                  DP {webConfig?.min_dp_persen ?? 50}%
+                </p>
+                <p className="text-[11px] font-medium text-blue-100/80">
+                  Hold Slot Anti-Bentrok
+                </p>
+              </div>
             </motion.div>
           </div>
 
-          {/* Kanan: Interactive Mock Court Status Card */}
+          {/* Kanan: Interactive Live Slot Quick-Booking Widget */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ ...SPRING_TRANSITION, delay: 0.2 }}
-            className="lg:col-span-5"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING_TRANSITION, delay: 0.16 }}
+            className="lg:col-span-6"
           >
-            <div className="sf-animate-float relative rounded-3xl border border-white/20 bg-white/12 p-5 shadow-2xl backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-white/15 pb-3.5">
-                <div>
-                  <p className="text-xs font-semibold text-blue-100/80">
-                    Simulasi Kunci Jadwal Real-Time
-                  </p>
-                  <p className="font-heading text-base font-bold text-white">
-                    Lapangan 1 · Lantai Karpet Vinyl
-                  </p>
-                </div>
-                <Badge className="bg-[#facc15] font-bold text-slate-950">
-                  VIP Court
-                </Badge>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2.5">
-                {[
-                  { jam: '18:00 - 19:00', status: 'Tersedia', mine: false, booked: false },
-                  { jam: '19:00 - 20:00', status: 'Dikunci Anda', mine: true, booked: false },
-                  { jam: '20:00 - 21:00', status: 'Terpesan', mine: false, booked: true },
-                  { jam: '21:00 - 22:00', status: 'Tersedia', mine: false, booked: false },
-                ].map((slot) => (
-                  <div
-                    key={slot.jam}
-                    className={cn(
-                      'rounded-2xl border p-3 transition-transform duration-200 hover:scale-[1.03]',
-                      slot.mine
-                        ? 'border-[#facc15] bg-[#facc15] text-slate-950 shadow-lg'
-                        : slot.booked
-                          ? 'border-white/10 bg-white/5 text-blue-200/50'
-                          : 'border-white/25 bg-white/15 text-white'
-                    )}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold">
-                        {slot.jam}
-                      </span>
-                      {slot.mine && <Lock className="h-3.5 w-3.5" />}
-                    </div>
-                    <p
-                      className={cn(
-                        'mt-1 text-[11px] font-semibold',
-                        slot.mine ? 'text-slate-900' : 'text-blue-100/80'
-                      )}
-                    >
-                      {slot.status}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-950/35 px-4 py-2.5 text-xs">
-                <span className="flex items-center gap-1.5 text-blue-100">
-                  <Zap className="h-3.5 w-3.5 text-[#facc15]" />
-                  Anti Double Booking Transaction
-                </span>
-                <span className="font-mono font-bold text-[#facc15]">
-                  06:58
-                </span>
-              </div>
-            </div>
+            <HeroQuickBookingWidget
+              lapangans={lapangans}
+              isLoadingCourts={isLoading}
+            />
           </motion.div>
         </div>
       </section>
 
-      {/* 2. DAFTAR LAPANGAN AKTIF (Bento Asimetris 12 Kolom) */}
-      <section className="mx-auto max-w-7xl px-4 py-[clamp(3.5rem,7vw,5.5rem)] sm:px-6 lg:px-8">
-        <MotionReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      {/* 2. CARA BOOKING DALAM 3 LANGKAH (Hilangkan Kebingungan Pengunjung Baru) */}
+      <section className="border-b border-slate-200/80 bg-white py-[clamp(3.25rem,6vw,4.75rem)]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <MotionReveal className="lg:sticky lg:top-24 lg:col-span-4">
+              <Badge className="mb-2.5 bg-[#e7f0ff] text-[#094ea8]">
+                Panduan Cepat
+              </Badge>
+              <h2 className="font-heading text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                Baru Pertama Kali? Begini Cara Bookingnya.
+              </h2>
+              <p className="mt-2.5 max-w-[72ch] text-sm leading-[1.6] text-slate-500">
+                Seluruh proses booking dilakukan online dari HP Anda dalam 3
+                langkah singkat—tanpa perlu tanya admin manual via chat.
+              </p>
+              <Button
+                size="default"
+                className="mt-5"
+                render={<Link href="/lapangan" />}
+              >
+                Coba Pilih Jam Sekarang
+                <ArrowRight className="group-hover/button:translate-x-1" />
+              </Button>
+            </MotionReveal>
+
+            <MotionStaggerGrid
+              stagger={0.12}
+              className="space-y-4 lg:col-span-8"
+            >
+              {BOOKING_STEPS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <MotionStaggerItem key={item.step}>
+                    <div className="sf-card-interactive flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-[#f8fbff] p-5 sm:flex-row sm:items-center sm:gap-5 sm:p-6">
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="font-mono text-sm font-extrabold text-[#0b63d6]">
+                          {item.step}
+                        </span>
+                        <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0b63d6] text-white shadow-md shadow-blue-600/20">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-heading text-base font-bold text-slate-900 sm:text-lg">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 max-w-[72ch] text-xs leading-[1.6] text-slate-600 sm:text-sm">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                  </MotionStaggerItem>
+                );
+              })}
+            </MotionStaggerGrid>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. SHOWCASE LAPANGAN AKTIF (Foto Nyata + Filter Tipe + Toggle Harga) */}
+      <section className="mx-auto max-w-7xl px-4 py-[clamp(3.5rem,6.5vw,5.25rem)] sm:px-6 lg:px-8">
+        <MotionReveal className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <div>
             <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
               Arena Kami
             </Badge>
             <h2 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Pilihan Lapangan Terbaik
+              Kenali Tipe Lapangan &amp; Tarifnya
             </h2>
             <p className="mt-1.5 max-w-[72ch] text-sm leading-[1.6] text-slate-500">
-              Permukaan standar turnamen, pencahayaan anti-silau, dan harga
-              lebih hemat bagi Member VIP.
+              Pilih lapangan Standar yang cerah atau Lapangan VIP dengan pencahayaan
+              eksklusif. Gunakan tombol bandingkan harga di sebelah kanan.
             </p>
           </div>
-          <Button variant="outline" render={<Link href="/lapangan" />}>
-            Lihat Semua Jadwal
-            <ArrowRight className="group-hover/button:translate-x-1" />
-          </Button>
+
+          {/* Interactive Controls: Filter Tipe + Switcher Tarif */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {hasVipAndNonVip && (
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                {(
+                  [
+                    { key: 'semua', label: 'Semua' },
+                    { key: 'vip', label: 'VIP' },
+                    { key: 'standar', label: 'Standar' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCourtFilter(tab.key)}
+                    className={cn(
+                      'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                      courtFilter === tab.key
+                        ? 'bg-[#0b63d6] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setPriceView('reguler')}
+                className={cn(
+                  'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                  priceView === 'reguler'
+                    ? 'bg-[#0b63d6] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Tarif Reguler
+              </button>
+              <button
+                type="button"
+                onClick={() => setPriceView('member')}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                  priceView === 'member'
+                    ? 'bg-gradient-to-r from-[#facc15] to-[#f59e0b] text-slate-950 shadow-2xs'
+                    : 'text-amber-700 hover:bg-amber-50'
+                )}
+              >
+                <Crown className="h-3.5 w-3.5" />
+                Tarif Member
+              </button>
+            </div>
+          </div>
         </MotionReveal>
 
         {isLoading ? (
@@ -329,10 +476,19 @@ export default function HomePage() {
             stagger={0.12}
             className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-12"
           >
-            {lapangans.map((lap, idx) => {
+            {filteredLapangans.map((lap, idx) => {
               const isVipCourt = lap.tipe.toLowerCase().includes('vip');
-              const isFeatured = idx === 0 && lapangans.length > 1;
-              const colSpan = getCourtGridSpan(idx, lapangans.length);
+              const isFeatured = idx === 0 && filteredLapangans.length > 1;
+              const colSpan = getCourtGridSpan(idx, filteredLapangans.length);
+              const imageSrc =
+                lap.foto ||
+                (isVipCourt
+                  ? '/images/court-vip.jpg'
+                  : '/images/court-reguler.jpg');
+              const savings = Math.max(
+                0,
+                lap.harga_per_jam - lap.harga_per_jam_member
+              );
 
               return (
                 <MotionStaggerItem key={lap.id} className={colSpan}>
@@ -346,26 +502,19 @@ export default function HomePage() {
                   >
                     <div
                       className={cn(
-                        'relative overflow-hidden bg-gradient-to-br from-[#0b63d6] to-[#094ea8]',
+                        'relative overflow-hidden bg-slate-900',
                         isFeatured
-                          ? 'h-52 sm:col-span-5 sm:h-full sm:min-h-72'
-                          : 'h-48'
+                          ? 'h-56 sm:col-span-5 sm:h-full sm:min-h-72'
+                          : 'h-52'
                       )}
                     >
-                      {lap.foto ? (
-                        <img
-                          src={lap.foto}
-                          alt={lap.nama_lapangan}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="sf-court-grid flex h-full w-full flex-col items-center justify-center p-4 text-white">
-                          <Trophy className="h-10 w-10 text-[#facc15] transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
-                          <span className="mt-2 font-heading text-sm font-bold text-blue-100">
-                            {lap.nama_lapangan}
-                          </span>
-                        </div>
-                      )}
+                      <Image
+                        src={imageSrc}
+                        alt={lap.nama_lapangan}
+                        fill
+                        className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-slate-950/20" />
                       <Badge
                         className={cn(
                           'absolute top-3 left-3 font-bold shadow-sm',
@@ -376,6 +525,11 @@ export default function HomePage() {
                       >
                         {lap.tipe}
                       </Badge>
+                      {savings > 0 && priceView === 'member' && (
+                        <Badge className="absolute bottom-3 left-3 bg-emerald-500 font-bold text-white shadow-sm">
+                          Hemat {formatRupiah(savings)}/jam
+                        </Badge>
+                      )}
                     </div>
 
                     <div
@@ -385,45 +539,82 @@ export default function HomePage() {
                       )}
                     >
                       <div>
-                        {isFeatured && (
-                          <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-[#e7f0ff] px-2.5 py-0.5 text-[11px] font-bold text-[#094ea8]">
-                            <Sparkles className="h-3 w-3" />
-                            Pilihan Favorit Pemain
-                          </span>
-                        )}
-                        <h3 className="font-heading text-lg font-bold text-slate-900 sm:text-xl">
-                          {lap.nama_lapangan}
-                        </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-heading text-lg font-bold text-slate-900 sm:text-xl">
+                            {lap.nama_lapangan}
+                          </h3>
+                          {isFeatured && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f0ff] px-2.5 py-0.5 text-[11px] font-bold text-[#094ea8]">
+                              <Sparkles className="h-3 w-3" />
+                              Favorit Pemain
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-1.5 line-clamp-2 max-w-[72ch] text-xs leading-[1.6] text-slate-500 sm:text-sm">
                           {lap.deskripsi ||
-                            'Lapangan badminton indoor nyaman dengan sirkulasi udara sejuk.'}
+                            'Lapangan badminton indoor nyaman dengan pencahayaan merata dan permukaan lantai anti-slip.'}
                         </p>
                       </div>
 
                       <div className="mt-5">
-                        <div className="space-y-1.5 rounded-2xl bg-slate-50 p-3.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-500">Tarif Reguler</span>
-                            <span className="font-mono font-bold text-[#0b63d6]">
-                              {formatRupiah(lap.harga_per_jam)}/jam
+                        <div
+                          className={cn(
+                            'rounded-2xl border p-3.5 transition-colors',
+                            priceView === 'member'
+                              ? 'border-amber-200 bg-amber-50/75'
+                              : 'border-slate-100 bg-slate-50'
+                          )}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="flex items-center gap-1 text-xs font-semibold text-slate-600">
+                              {priceView === 'member' ? (
+                                <>
+                                  <Crown className="h-3.5 w-3.5 text-[#d97706]" />
+                                  Harga Member VIP
+                                </>
+                              ) : (
+                                'Harga Booking Reguler'
+                              )}
+                            </span>
+                            <span
+                              className={cn(
+                                'font-mono text-base font-extrabold',
+                                priceView === 'member'
+                                  ? 'text-[#b45309]'
+                                  : 'text-[#0b63d6]'
+                              )}
+                            >
+                              {formatRupiah(
+                                priceView === 'member'
+                                  ? lap.harga_per_jam_member
+                                  : lap.harga_per_jam
+                              )}
+                              <span className="text-xs font-semibold">/jam</span>
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="flex items-center gap-1 font-medium text-[#b45309]">
-                              <Crown className="h-3 w-3 text-[#d97706]" />
-                              Member VIP
-                            </span>
-                            <span className="font-mono font-bold text-[#d97706]">
-                              {formatRupiah(lap.harga_per_jam_member)}/jam
-                            </span>
-                          </div>
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {priceView === 'member'
+                              ? `Tarif normal reguler ${formatRupiah(lap.harga_per_jam)}/jam`
+                              : `Atau ${formatRupiah(lap.harga_per_jam_member)}/jam khusus Member VIP`}
+                          </p>
                         </div>
 
                         <Button
                           className="mt-4 w-full"
-                          render={<Link href={`/lapangan?court=${lap.id}`} />}
+                          variant={priceView === 'member' ? 'vip' : 'default'}
+                          render={
+                            <Link
+                              href={
+                                priceView === 'member'
+                                  ? '/member'
+                                  : `/lapangan?court=${lap.id}`
+                              }
+                            />
+                          }
                         >
-                          Pilih Jam Main
+                          {priceView === 'member'
+                            ? 'Pilih untuk Paket Member'
+                            : 'Cek Jam Kosong'}
                           <ArrowRight className="group-hover/button:translate-x-1" />
                         </Button>
                       </div>
@@ -436,56 +627,138 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 3. PERBANDINGAN REGULER (BIRU) VS MEMBER VIP (GOLD/AMBER) — Split Asimetris 7/5 */}
-      <section className="bg-white py-[clamp(3.5rem,7vw,5.5rem)]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <MotionReveal className="mx-auto max-w-[72ch] text-center">
-            <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
-              Pilih Cara Bermain
+      {/* 4. SECTION KONTRAS BIRU TUA + GOLD: REGULER VS MEMBER VIP INTERAKTIF */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#062859] via-[#094ea8] to-[#0b63d6] py-[clamp(3.75rem,7vw,5.75rem)] text-white">
+        <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-45" />
+        <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#facc15]/20 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <MotionReveal className="max-w-[72ch]">
+            <Badge className="mb-2.5 bg-[#facc15] font-bold text-slate-950">
+              Reguler vs Membership VIP
             </Badge>
-            <h2 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Booking Reguler vs Member VIP
+            <h2 className="font-heading text-2xl font-extrabold text-white sm:text-3xl">
+              Main Sekali-Sekali atau Rutin Tiap Minggu?
             </h2>
-            <p className="mt-2 text-sm leading-[1.6] text-slate-500">
-              Main santai sesekali dengan Reguler atau amankan jadwal rutin
-              mingguan lebih hemat sebagai Member VIP.
+            <p className="mt-2 text-sm leading-[1.6] text-blue-100/90">
+              Pilih skema yang paling sesuai dengan gaya bermain tim Anda. Klik
+              durasi paket Member VIP di bawah untuk melihat keuntungannya.
             </p>
           </MotionReveal>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Kartu Member VIP (Gold / Amber Theme — Featured 7 kolom) */}
+          <div className="mt-9 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Kartu Member VIP Interaktif (Gold Accent — 7 kolom) */}
             <MotionReveal delay={0.06} className="lg:col-span-7">
-              <div className="sf-card-interactive relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/70 to-white p-7 shadow-lg shadow-amber-500/10">
-                <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[#facc15]/25 blur-2xl" />
-                <div className="relative">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#facc15] to-[#d97706] text-slate-950 shadow-md shadow-amber-500/25">
-                      <Crown className="h-5 w-5" />
-                    </span>
-                    <Badge className="bg-gradient-to-r from-[#facc15] to-[#f59e0b] font-bold text-slate-950">
-                      Hemat Hingga 40%
+              <div className="flex h-full flex-col justify-between rounded-3xl border border-[#facc15]/45 bg-gradient-to-br from-slate-950/60 via-[#082f68]/80 to-[#094ea8]/70 p-6 shadow-2xl backdrop-blur-md sm:p-7">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#facc15] to-[#d97706] text-slate-950 shadow-lg shadow-amber-500/25">
+                        <Crown className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-heading text-xl font-extrabold text-white">
+                          Membership VIP
+                        </h3>
+                        <p className="text-xs text-[#fde68a]">
+                          {selectedVipPreview.highlight}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge className="bg-[#facc15] font-extrabold text-slate-950">
+                      {selectedVipPreview.sesi}
                     </Badge>
                   </div>
-                  <h3 className="mt-5 font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
-                    Membership VIP
-                  </h3>
-                  <p className="mt-1 max-w-[72ch] text-sm leading-[1.6] text-slate-600">
-                    Khusus pemain rutin dengan tarif spesial, periode pilihan
-                    1–3 bulan, dan waktu kunci slot lebih lama.
-                  </p>
-                  <ul className="mt-6 grid grid-cols-1 gap-3 text-sm text-slate-700 sm:grid-cols-2">
-                    {[
-                      'Paket 1 bulan (4 sesi), 2 bulan (8 sesi), 3 bulan (12 sesi)',
-                      'Boleh pilih tanggal lintas bulan (maks 1 sesi/minggu)',
-                      'Timer kunci slot member lebih lama: 10 menit',
-                      'Kuota ubah jadwal hingga 3x selama masa aktif paket',
-                    ].map((item) => (
+
+                  {/* Duration Switcher Pills */}
+                  <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-white/10 p-1.5 ring-1 ring-white/15">
+                    {VIP_PACKAGES_PREVIEW.map((pkg) => {
+                      const active = vipMonths === pkg.bulan;
+                      return (
+                        <button
+                          key={pkg.bulan}
+                          type="button"
+                          onClick={() => setVipMonths(pkg.bulan)}
+                          className={cn(
+                            'cursor-pointer rounded-xl px-2 py-2 text-center transition-all duration-200',
+                            active
+                              ? 'bg-[#facc15] text-slate-950 shadow-md'
+                              : 'text-blue-100 hover:bg-white/10'
+                          )}
+                        >
+                          <p className="font-heading text-xs font-extrabold sm:text-sm">
+                            {pkg.label}
+                          </p>
+                          <p
+                            className={cn(
+                              'text-[10px] font-semibold',
+                              active ? 'text-slate-800' : 'text-blue-200/80'
+                            )}
+                          >
+                            {pkg.sesi}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {selectedVipPreview.perks.map((perk) => (
                       <li
-                        key={item}
-                        className="flex items-start gap-2.5 rounded-2xl bg-white/75 p-3 ring-1 ring-amber-200/70"
+                        key={perk}
+                        className="flex items-start gap-2.5 rounded-2xl bg-white/10 p-3 text-xs leading-[1.55] text-blue-50 ring-1 ring-white/10"
                       >
-                        <Crown className="mt-0.5 h-4 w-4 shrink-0 text-[#d97706]" />
-                        <span className="text-xs leading-[1.55] font-medium">
+                        <Crown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#facc15]" />
+                        <span>{perk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Button
+                  size="lg"
+                  variant="vip"
+                  className="mt-6 w-full"
+                  render={<Link href="/member" />}
+                >
+                  <Crown />
+                  Daftar Member VIP ({selectedVipPreview.label})
+                  <ArrowRight className="group-hover/button:translate-x-1" />
+                </Button>
+              </div>
+            </MotionReveal>
+
+            {/* Kartu Booking Reguler Putih Kontras Tinggi (5 kolom) */}
+            <MotionReveal delay={0.14} className="lg:col-span-5">
+              <div className="flex h-full flex-col justify-between rounded-3xl bg-white p-6 text-slate-900 shadow-2xl sm:p-7">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0b63d6] text-white shadow-md shadow-blue-600/20">
+                      <CalendarCheck className="h-5 w-5" />
+                    </span>
+                    <Badge className="bg-[#e7f0ff] font-bold text-[#094ea8]">
+                      Booking Reguler H+7
+                    </Badge>
+                  </div>
+
+                  <h3 className="mt-5 font-heading text-xl font-extrabold text-slate-900">
+                    Booking Reguler Fleksibel
+                  </h3>
+                  <p className="mt-1.5 max-w-[72ch] text-sm leading-[1.6] text-slate-500">
+                    Ideal untuk main santai tanpa ikatan bulanan bersama teman
+                    kantor atau komunitas.
+                  </p>
+
+                  <ul className="mt-5 space-y-3 text-sm text-slate-700">
+                    {[
+                      'Pesan slot hingga 7 hari ke depan (H+7)',
+                      'Klik jam langsung dikunci 7 menit untuk checkout',
+                      'Fleksibel bayar DP 50% dulu atau langsung Lunas',
+                      'Bisa batal per sesi & ubah jadwal 1x (maks H-5 jam)',
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0b63d6]" />
+                        <span className="text-xs leading-[1.55] sm:text-sm">
                           {item}
                         </span>
                       </li>
@@ -495,53 +768,7 @@ export default function HomePage() {
 
                 <Button
                   size="lg"
-                  variant="vip"
-                  className="relative mt-7 w-full"
-                  render={<Link href="/member" />}
-                >
-                  <Crown />
-                  Daftar Member VIP
-                  <ArrowRight className="group-hover/button:translate-x-1" />
-                </Button>
-              </div>
-            </MotionReveal>
-
-            {/* Kartu Reguler (5 kolom) */}
-            <MotionReveal delay={0.14} className="lg:col-span-5">
-              <div className="sf-card-interactive flex h-full flex-col justify-between rounded-3xl border border-slate-200 bg-[#f8fbff] p-7">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0b63d6] text-white shadow-md shadow-blue-600/20">
-                      <CalendarCheck className="h-5 w-5" />
-                    </span>
-                    <Badge className="bg-[#e7f0ff] text-[#094ea8]">
-                      Fleksibel H+7
-                    </Badge>
-                  </div>
-                  <h3 className="mt-5 font-heading text-xl font-extrabold text-slate-900">
-                    Booking Reguler
-                  </h3>
-                  <p className="mt-1 max-w-[72ch] text-sm leading-[1.6] text-slate-500">
-                    Cocok untuk permainan insidental bersama teman atau komunitas.
-                  </p>
-                  <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
-                    {[
-                      'Booking hingga 7 hari ke depan (H+7)',
-                      'Klik jam langsung dikunci 7 menit di server',
-                      'Bisa bayar DP 50% terlebih dahulu atau langsung Lunas',
-                      'Pembatalan per sesi & ubah jadwal 1x (maks H-5 jam)',
-                    ].map((item) => (
-                      <li key={item} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0b63d6]" />
-                        <span className="leading-[1.55]">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Button
-                  size="lg"
-                  className="mt-7 w-full"
+                  className="mt-6 w-full"
                   render={<Link href="/lapangan" />}
                 >
                   Booking Reguler Sekarang
@@ -553,148 +780,181 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. FASILITAS (Bento Zig-Zag 7/5 — Tanpa Grid Kolom Sama Rata) */}
-      <section className="mx-auto max-w-7xl px-4 py-[clamp(3.5rem,7vw,5.5rem)] sm:px-6 lg:px-8">
-        <MotionReveal className="max-w-[72ch]">
-          <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
-            Kenyamanan Ekstra
-          </Badge>
-          <h2 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
-            Fasilitas Lengkap di Arena
-          </h2>
-          <p className="mt-1.5 text-sm leading-[1.6] text-slate-500">
-            Dirancang untuk menunjang performa bermain dan pemulihan Anda
-            sebelum maupun sesudah pertandingan.
-          </p>
-        </MotionReveal>
-
-        <MotionStaggerGrid
-          stagger={0.12}
-          className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-12"
-        >
-          {fasilitas.map((f, idx) => {
-            const Icon = resolveFacilityIcon(f.icon);
-            const spanClass = getFacilityGridSpan(idx, fasilitas.length);
-            const isWide = spanClass.includes('col-span-7') || spanClass.includes('col-span-12');
-
-            return (
-              <MotionStaggerItem key={f.id} className={spanClass}>
-                <div
-                  className={cn(
-                    'sf-card-interactive flex h-full rounded-2xl border border-slate-200/80 bg-white p-6',
-                    isWide
-                      ? 'flex-col gap-4 sm:flex-row sm:items-center sm:gap-5'
-                      : 'flex-col'
-                  )}
-                >
-                  <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#e7f0ff] text-[#0b63d6]">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="font-heading text-base font-bold text-slate-900">
-                      {f.nama}
-                    </h3>
-                    <p className="mt-1 max-w-[72ch] text-xs leading-[1.6] text-slate-500 sm:text-sm">
-                      {f.deskripsi}
-                    </p>
-                  </div>
-                </div>
-              </MotionStaggerItem>
-            );
-          })}
-        </MotionStaggerGrid>
-      </section>
-
-      {/* 5. TESTIMONI & FAQ (Split Asimetris 5/7) */}
-      <section className="bg-white py-[clamp(3.5rem,7vw,5.5rem)]">
+      {/* 5. FASILITAS ARENA (Bento Zig-Zag 7/5 di Background Putih Bersih) */}
+      <section className="bg-white py-[clamp(3.5rem,6.5vw,5.25rem)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            {/* Testimoni */}
-            <div className="lg:col-span-5">
-              <MotionReveal>
-                <Badge className="mb-2 bg-amber-100 text-[#b45309]">
-                  Kata Pemain
-                </Badge>
-                <h2 className="font-heading text-2xl font-extrabold text-slate-900">
-                  Testimoni Terbaru
-                </h2>
-              </MotionReveal>
+          <MotionReveal className="max-w-[72ch]">
+            <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
+              Kenyamanan Ekstra
+            </Badge>
+            <h2 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
+              Fasilitas Lengkap di Arena
+            </h2>
+            <p className="mt-1.5 text-sm leading-[1.6] text-slate-500">
+              Dirancang agar Anda nyaman dari parkiran hingga selesai bermain.
+            </p>
+          </MotionReveal>
 
-              <div className="mt-6 space-y-4">
-                {testimoni.map((t, idx) => (
-                  <MotionReveal key={t.id} delay={idx * 0.12}>
-                    <div className="sf-card-interactive rounded-2xl border border-slate-200/80 bg-[#f8fbff] p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-heading text-sm font-bold text-slate-900">
-                            {t.nama}
-                          </p>
-                          <p className="text-[11px] font-medium text-slate-500">
-                            {t.peran}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-0.5 text-[#facc15]">
-                          {Array.from({ length: t.rating }).map((_, i) => (
-                            <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                          ))}
-                        </div>
-                      </div>
-                      <p className="mt-3 max-w-[72ch] text-xs leading-[1.6] text-slate-600">
-                        &ldquo;{t.pesan}&rdquo;
+          <MotionStaggerGrid
+            stagger={0.12}
+            className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-12"
+          >
+            {fasilitas.map((f, idx) => {
+              const Icon = resolveFacilityIcon(f.icon);
+              const spanClass = getFacilityGridSpan(idx, fasilitas.length);
+              const isWide =
+                spanClass.includes('col-span-7') ||
+                spanClass.includes('col-span-12');
+
+              return (
+                <MotionStaggerItem key={f.id} className={spanClass}>
+                  <div
+                    className={cn(
+                      'sf-card-interactive flex h-full rounded-2xl border border-slate-200/80 bg-[#f8fbff] p-6',
+                      isWide
+                        ? 'flex-col gap-4 sm:flex-row sm:items-center sm:gap-5'
+                        : 'flex-col'
+                    )}
+                  >
+                    <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0b63d6] text-white shadow-sm shadow-blue-600/20">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-heading text-base font-bold text-slate-900">
+                        {f.nama}
+                      </h3>
+                      <p className="mt-1 max-w-[72ch] text-xs leading-[1.6] text-slate-600 sm:text-sm">
+                        {f.deskripsi}
                       </p>
                     </div>
-                  </MotionReveal>
+                  </div>
+                </MotionStaggerItem>
+              );
+            })}
+          </MotionStaggerGrid>
+        </div>
+      </section>
+
+      {/* 6. TESTIMONI, FAQ & PENUTUP CTA */}
+      <section className="mx-auto max-w-7xl px-4 py-[clamp(3.5rem,6.5vw,5.25rem)] sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          {/* Testimoni */}
+          <div className="lg:col-span-5">
+            <MotionReveal>
+              <Badge className="mb-2 bg-amber-100 text-[#b45309]">
+                Kata Pemain
+              </Badge>
+              <h2 className="font-heading text-2xl font-extrabold text-slate-900">
+                Testimoni Terbaru
+              </h2>
+            </MotionReveal>
+
+            <div className="mt-6 space-y-4">
+              {testimoni.map((t, idx) => (
+                <MotionReveal key={t.id} delay={idx * 0.12}>
+                  <div className="sf-card-interactive rounded-2xl border border-slate-200/80 bg-white p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-heading text-sm font-bold text-slate-900">
+                          {t.nama}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          {t.peran}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-0.5 text-[#facc15]">
+                        {Array.from({ length: t.rating }).map((_, i) => (
+                          <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="mt-3 max-w-[72ch] text-xs leading-[1.6] text-slate-600">
+                      &ldquo;{t.pesan}&rdquo;
+                    </p>
+                  </div>
+                </MotionReveal>
+              ))}
+              <Button variant="outline" size="sm" render={<Link href="/kontak" />}>
+                Tulis Saran / Testimoni
+                <ArrowRight />
+              </Button>
+            </div>
+          </div>
+
+          {/* FAQ */}
+          <div className="lg:col-span-7">
+            <MotionReveal>
+              <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
+                Pertanyaan Umum
+              </Badge>
+              <h2 className="font-heading text-2xl font-extrabold text-slate-900">
+                Sering Ditanyakan (FAQ)
+              </h2>
+            </MotionReveal>
+
+            <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <Accordion className="divide-y divide-slate-100">
+                {faqs.map((faq) => (
+                  <AccordionItem
+                    key={faq.id}
+                    value={`faq-${faq.id}`}
+                    className="py-1"
+                  >
+                    <AccordionTrigger className="cursor-pointer py-3 font-heading text-sm font-bold text-slate-900 hover:text-[#0b63d6] hover:no-underline">
+                      {faq.pertanyaan}
+                    </AccordionTrigger>
+                    <AccordionContent className="max-w-[72ch] text-xs leading-[1.6] text-slate-600 sm:text-sm">
+                      {faq.jawaban}
+                    </AccordionContent>
+                  </AccordionItem>
                 ))}
-                <Button variant="outline" size="sm" render={<Link href="/kontak" />}>
-                  Tulis Saran / Testimoni
-                  <ArrowRight />
-                </Button>
-              </div>
+              </Accordion>
             </div>
 
-            {/* FAQ */}
-            <div className="lg:col-span-7">
-              <MotionReveal>
-                <Badge className="mb-2 bg-[#e7f0ff] text-[#094ea8]">
-                  Pertanyaan Umum
-                </Badge>
-                <h2 className="font-heading text-2xl font-extrabold text-slate-900">
-                  Sering Ditanyakan (FAQ)
-                </h2>
-              </MotionReveal>
-
-              <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-                <Accordion className="divide-y divide-slate-100">
-                  {faqs.map((faq) => (
-                    <AccordionItem
-                      key={faq.id}
-                      value={`faq-${faq.id}`}
-                      className="py-1"
-                    >
-                      <AccordionTrigger className="cursor-pointer py-3 font-heading text-sm font-bold text-slate-900 hover:text-[#0b63d6] hover:no-underline">
-                        {faq.pertanyaan}
-                      </AccordionTrigger>
-                      <AccordionContent className="max-w-[72ch] text-xs leading-[1.6] text-slate-600 sm:text-sm">
-                        {faq.jawaban}
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
-              </div>
-
-              <div className="mt-4 flex items-center gap-2 rounded-2xl bg-[#e7f0ff]/60 px-4 py-3 text-xs text-[#094ea8]">
-                <Clock className="h-4 w-4 shrink-0" />
-                <span>
-                  Butuh bantuan cepat? Kunjungi halaman{' '}
-                  <Link href="/kontak" className="font-bold underline">
-                    Kontak &amp; Saran
-                  </Link>
-                  .
-                </span>
-              </div>
+            <div className="mt-4 flex items-center gap-2 rounded-2xl bg-[#e7f0ff]/75 px-4 py-3 text-xs text-[#094ea8]">
+              <Clock className="h-4 w-4 shrink-0" />
+              <span>
+                Masih ada pertanyaan? Kunjungi halaman{' '}
+                <Link href="/kontak" className="font-bold underline">
+                  Kontak &amp; Saran
+                </Link>
+                .
+              </span>
             </div>
           </div>
         </div>
+
+        {/* Bottom Action Banner */}
+        <MotionReveal className="mt-14">
+          <div className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-gradient-to-r from-[#094ea8] to-[#0b63d6] p-7 text-white shadow-xl shadow-blue-900/15 sm:flex-row sm:items-center sm:p-10">
+            <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-40" />
+            <div className="relative max-w-[60ch] space-y-2">
+              <h2 className="font-heading text-2xl font-extrabold sm:text-3xl">
+                Siap Main Badminton Hari Ini?
+              </h2>
+              <p className="text-sm leading-[1.6] text-blue-100/90">
+                Jangan tunggu slot jam malam habis dipesan tim lain. Cek jadwal
+                sekarang dan langsung kunci lapangan favoritmu.
+              </p>
+            </div>
+            <div className="relative flex shrink-0 flex-wrap items-center gap-3">
+              <Button size="lg" variant="vip" render={<Link href="/lapangan" />}>
+                <CalendarCheck />
+                Pesan Lapangan
+                <ArrowRight className="group-hover/button:translate-x-1" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-white/35 bg-white/10 text-white hover:bg-white hover:text-[#094ea8]"
+                render={<Link href="/kontak" />}
+              >
+                <HelpCircle />
+                Hubungi Kami
+              </Button>
+            </div>
+          </div>
+        </MotionReveal>
       </section>
     </PublicShell>
   );
