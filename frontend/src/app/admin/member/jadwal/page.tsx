@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -86,6 +86,10 @@ export default function AdminMemberJadwalPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!tanggalBooking) {
+      toast.error('Tanggal main wajib dipilih.');
+      return;
+    }
     setSaving(true);
     try {
       await api.post('/admin/member-jadwals', {
@@ -212,13 +216,13 @@ export default function AdminMemberJadwalPage() {
 
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Tanggal Main</Label>
-              <Input
-                type="date"
-                required
+              <DatePicker
+                tone="vip"
+                value={tanggalBooking}
                 min={selectedMember?.tanggal_mulai ?? undefined}
                 max={selectedMember?.tanggal_berakhir ?? undefined}
-                value={tanggalBooking}
-                onChange={(e) => setTanggalBooking(e.target.value)}
+                placeholder="Pilih tanggal main..."
+                onChange={setTanggalBooking}
               />
             </div>
 

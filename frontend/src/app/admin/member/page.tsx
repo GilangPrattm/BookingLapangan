@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -120,6 +120,10 @@ export default function AdminMemberPage() {
 
   const handleCreateManual = async (e: FormEvent) => {
     e.preventDefault();
+    if (!tanggalMulai) {
+      toast.error('Tanggal mulai member wajib dipilih.');
+      return;
+    }
     setProcessing(true);
     try {
       await api.post('/admin/members', {
@@ -410,11 +414,11 @@ export default function AdminMemberPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold">Tanggal Mulai</Label>
-                <Input
-                  type="date"
-                  required
+                <DatePicker
+                  tone="vip"
                   value={tanggalMulai}
-                  onChange={(e) => setTanggalMulai(e.target.value)}
+                  placeholder="Pilih tanggal mulai..."
+                  onChange={setTanggalMulai}
                 />
               </div>
             </div>

@@ -27,6 +27,7 @@ import {
 import { PublicShell } from '@/components/layout/PublicShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth-hooks';
@@ -584,12 +585,16 @@ export default function MemberPage() {
                         >
                           +1 Bulan
                         </Button>
-                        <input
-                          type="date"
+                        <DatePicker
                           value={effectiveDate}
                           min={slotsData?.min_date}
-                          onChange={(e) => setSelectedDate(e.target.value)}
-                          className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-medium"
+                          onChange={setSelectedDate}
+                          tone="vip"
+                          size="sm"
+                          displayFormat="short"
+                          align="end"
+                          className="w-44"
+                          aria-label="Pilih tanggal jadwal member"
                         />
                         <Button
                           variant="ghost"

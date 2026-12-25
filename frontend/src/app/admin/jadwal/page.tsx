@@ -12,7 +12,7 @@ import {
 } from '@/components/admin/AdminShared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -193,11 +193,12 @@ export default function AdminJadwalPage() {
               <label className="text-xs font-semibold text-slate-600">
                 Tanggal
               </label>
-              <Input
-                type="date"
+              <DatePicker
                 value={activeDate}
-                onChange={(e) => setTanggal(e.target.value)}
-                className="h-10 w-44 rounded-xl"
+                onChange={setTanggal}
+                displayFormat="short"
+                className="w-48"
+                aria-label="Pilih tanggal matrix jadwal"
               />
             </div>
 

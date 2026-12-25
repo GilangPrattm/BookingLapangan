@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, api } from '@/lib/api';
@@ -248,11 +248,11 @@ export default function AdminBookingDetailPage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Tanggal Baru</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={newDate}
-                onChange={(e) => {
-                  setNewDate(e.target.value);
+                placeholder="Pilih tanggal baru..."
+                onChange={(val) => {
+                  setNewDate(val);
                   setSelectedWaktuIds([]);
                 }}
               />

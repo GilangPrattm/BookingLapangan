@@ -11,6 +11,7 @@ import {
 } from '@/components/admin/AdminShared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -74,6 +75,10 @@ export default function AdminPengeluaranPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!tanggal) {
+      toast.error('Tanggal pengeluaran wajib dipilih.');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -218,11 +223,10 @@ export default function AdminPengeluaranPage() {
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Tanggal</Label>
-              <Input
-                type="date"
-                required
+              <DatePicker
                 value={tanggal}
-                onChange={(e) => setTanggal(e.target.value)}
+                placeholder="Pilih tanggal..."
+                onChange={setTanggal}
               />
             </div>
             <div className="space-y-1">

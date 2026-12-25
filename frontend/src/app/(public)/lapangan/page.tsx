@@ -26,6 +26,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { MotionReveal } from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -83,11 +84,15 @@ function LapanganBookingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialCourtParam = Number(searchParams.get('court')) || null;
+  const rawTanggalParam = searchParams.get('tanggal') ?? '';
+  const initialDateParam = /^\d{4}-\d{2}-\d{2}$/.test(rawTanggalParam)
+    ? rawTanggalParam
+    : '';
 
   const [selectedCourtId, setSelectedCourtId] = useState<number | null>(
     initialCourtParam
   );
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<string>(initialDateParam);
   const [busySlotId, setBusySlotId] = useState<number | null>(null);
   const [justLockedSlot, setJustLockedSlot] = useState<{
     slot: CourtSlot;
@@ -307,13 +312,16 @@ function LapanganBookingContent() {
               </h2>
 
               {slotsData?.min_date && slotsData?.max_date && (
-                <input
-                  type="date"
+                <DatePicker
                   value={effectiveDate}
                   min={slotsData.min_date}
                   max={slotsData.max_date}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#0b63d6] focus:outline-none"
+                  onChange={setSelectedDate}
+                  size="sm"
+                  displayFormat="short"
+                  align="end"
+                  className="w-44"
+                  aria-label="Pilih tanggal main"
                 />
               )}
             </div>

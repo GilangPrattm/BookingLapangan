@@ -23,6 +23,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { MotionReveal } from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -658,13 +659,14 @@ function RiwayatContent() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Tanggal Baru</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={newDate}
                 min={rescheduleTarget?.minDate ?? rescheduleSlots?.min_date}
                 max={rescheduleTarget?.maxDate ?? rescheduleSlots?.max_date ?? undefined}
-                onChange={(e) => {
-                  setNewDate(e.target.value);
+                tone={rescheduleTarget?.kind === 'member' ? 'vip' : 'blue'}
+                placeholder="Pilih tanggal baru..."
+                onChange={(val) => {
+                  setNewDate(val);
                   setSelectedSlotWaktuId(null);
                 }}
               />

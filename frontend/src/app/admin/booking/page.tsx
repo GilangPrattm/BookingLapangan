@@ -17,6 +17,7 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/AdminShared';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -212,14 +213,17 @@ export default function AdminBookingPage() {
           <option value="dibatalkan">Dibatalkan</option>
         </select>
 
-        <Input
-          type="date"
+        <DatePicker
           value={tanggalFilter}
-          onChange={(e) => {
-            setTanggalFilter(e.target.value);
+          clearable
+          size="sm"
+          displayFormat="short"
+          placeholder="Filter tanggal..."
+          className="w-44"
+          onChange={(val) => {
+            setTanggalFilter(val);
             setPage(1);
           }}
-          className="h-9 w-40 rounded-xl text-xs"
         />
       </div>
 
@@ -333,11 +337,11 @@ export default function AdminBookingPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold">Tanggal Main</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={wiTanggal}
-                  onChange={(e) => {
-                    setWiTanggal(e.target.value);
+                  placeholder="Pilih tanggal main..."
+                  onChange={(val) => {
+                    setWiTanggal(val);
                     setWiSlotIds([]);
                   }}
                 />

@@ -10,6 +10,7 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/AdminShared';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -69,6 +70,10 @@ export default function AdminKeuanganPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    if (!editTanggal) {
+      toast.error('Tanggal transaksi wajib dipilih.');
+      return;
+    }
     setSaving(true);
     try {
       await api.put(`/admin/keuangan/${editing.id}`, {
@@ -137,24 +142,32 @@ export default function AdminKeuanganPage() {
           <option value="pemasukan">Pemasukan</option>
           <option value="pengeluaran">Pengeluaran</option>
         </select>
-        <Input
-          type="date"
+        <DatePicker
           value={mulai}
-          onChange={(e) => {
-            setMulai(e.target.value);
+          max={akhir || undefined}
+          clearable
+          size="sm"
+          displayFormat="short"
+          placeholder="Dari tanggal"
+          className="w-44"
+          onChange={(val) => {
+            setMulai(val);
             setPage(1);
           }}
-          className="h-9 w-40 rounded-xl text-xs"
         />
         <span className="text-xs text-slate-400">s/d</span>
-        <Input
-          type="date"
+        <DatePicker
           value={akhir}
-          onChange={(e) => {
-            setAkhir(e.target.value);
+          min={mulai || undefined}
+          clearable
+          size="sm"
+          displayFormat="short"
+          placeholder="Sampai tanggal"
+          className="w-44"
+          onChange={(val) => {
+            setAkhir(val);
             setPage(1);
           }}
-          className="h-9 w-40 rounded-xl text-xs"
         />
       </div>
 
@@ -231,11 +244,10 @@ export default function AdminKeuanganPage() {
           <form onSubmit={handleSave} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Tanggal</Label>
-              <Input
-                type="date"
-                required
+              <DatePicker
                 value={editTanggal}
-                onChange={(e) => setEditTanggal(e.target.value)}
+                placeholder="Pilih tanggal transaksi..."
+                onChange={setEditTanggal}
               />
             </div>
             <div className="space-y-1">
