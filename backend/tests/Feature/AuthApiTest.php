@@ -27,18 +27,21 @@ class AuthApiTest extends TestCase
             'nama' => 'Budi Santoso',
             'username' => 'BudiS',
             'email' => 'budi@perusahaan.co.id',
+            'no_hp' => '0812-3456-7890',
             'password' => 'Rahasia1',
             'role' => 'admin', // harus diabaikan
         ]);
 
         $response->assertCreated()
             ->assertJsonPath('data.email', 'budi@perusahaan.co.id')
+            ->assertJsonPath('data.no_hp', '+6281234567890')
             ->assertJsonPath('data.role', 'user')
             ->assertJsonPath('data.is_verified', true)
             ->assertJsonPath('message', 'Registrasi berhasil! Anda otomatis masuk.');
 
         $user = User::where('email', 'budi@perusahaan.co.id')->firstOrFail();
         $this->assertSame('user', $user->role);
+        $this->assertSame('+6281234567890', $user->no_hp);
         $this->assertTrue($user->is_verified);
         $this->assertNotNull($user->email_verified_at);
         $this->assertNotNull($user->last_login_at);
@@ -66,6 +69,7 @@ class AuthApiTest extends TestCase
             'nama' => 'Budi Dua',
             'username' => 'budis',
             'email' => 'kedua@example.com',
+            'no_hp' => '81234567890',
             'password' => 'Rahasia1',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['username']);
@@ -74,6 +78,7 @@ class AuthApiTest extends TestCase
             'nama' => 'Budi Tiga',
             'username' => 'BUDIS',
             'email' => 'ketiga@example.com',
+            'no_hp' => '81234567891',
             'password' => 'Rahasia1',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['username']);
@@ -85,11 +90,38 @@ class AuthApiTest extends TestCase
             'nama' => 'Ani',
             'username' => 'ani123',
             'email' => 'ani@example.com',
+            'no_hp' => '81234567890',
             'password' => 'lemah',
         ]);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['password']);
+    }
+
+    public function test_register_requires_and_validates_indonesian_phone_number(): void
+    {
+        $basePayload = [
+            'nama' => 'Ani',
+            'username' => 'ani123',
+            'email' => 'ani@example.com',
+            'password' => 'Rahasia1',
+        ];
+
+        $this->postJson('/api/v1/auth/register', $basePayload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['no_hp']);
+
+        $this->postJson('/api/v1/auth/register', [
+            ...$basePayload,
+            'no_hp' => '12345',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['no_hp']);
+
+        $this->postJson('/api/v1/auth/register', [
+            ...$basePayload,
+            'no_hp' => '+62 812 3456 7890',
+        ])->assertCreated()
+            ->assertJsonPath('data.no_hp', '+6281234567890');
     }
 
     public function test_check_availability_endpoint_checks_case_insensitively(): void
@@ -193,6 +225,7 @@ class AuthApiTest extends TestCase
                     'nama' => 'Rate Limit',
                     'username' => 'ratelimit'.$i,
                     'email' => 'ratelimit'.$i.'@example.com',
+                    'no_hp' => '8123456789'.$i,
                     'password' => 'lemah',
                 ])->assertUnprocessable();
         }
@@ -202,6 +235,7 @@ class AuthApiTest extends TestCase
                 'nama' => 'Rate Limit',
                 'username' => 'ratelimit4',
                 'email' => 'ratelimit4@example.com',
+                'no_hp' => '81234567894',
                 'password' => 'lemah',
             ])->assertStatus(429)
             ->assertJsonPath('message', 'Terlalu banyak percobaan registrasi. Silakan coba lagi dalam 1 menit.');

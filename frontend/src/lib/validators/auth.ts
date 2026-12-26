@@ -9,6 +9,16 @@ export const PEKERJAAN_OPTIONS = [
   'Lainnya',
 ] as const;
 
+export const INDONESIAN_PHONE_REGEX = /^8[1-9]\d{7,10}$/;
+
+export function sanitizeIndonesianLocalPhone(value: string): string {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('62')) {
+    digits = digits.slice(2);
+  }
+  return digits.replace(/^0+/, '');
+}
+
 export const loginSchema = z.object({
   identifier: z
     .string()
@@ -39,6 +49,14 @@ export const registerSchema = z.object({
     .trim()
     .min(1, 'Email wajib diisi.')
     .email('Format email tidak valid.'),
+  no_hp: z
+    .string()
+    .transform(sanitizeIndonesianLocalPhone)
+    .refine((value) => value.length > 0, 'Nomor WhatsApp/HP wajib diisi.')
+    .refine(
+      (value) => INDONESIAN_PHONE_REGEX.test(value),
+      'Nomor WhatsApp/HP tidak valid. Gunakan nomor Indonesia tanpa 0 di depan, contoh 81234567890.'
+    ),
   password: z
     .string()
     .min(6, 'Password minimal 6 karakter.')

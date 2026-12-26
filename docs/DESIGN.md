@@ -466,7 +466,7 @@ erDiagram
 | Method | Endpoint | Akses | Deskripsi |
 |---|---|---|---|
 | `GET` | `/sanctum/csrf-cookie` | Publik | Mengambil cookie CSRF sebelum request mutasi. |
-| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru (unik username), akun langsung aktif, dan otomatis login (set Sanctum cookie). |
+| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru (unik username, `no_hp` wajib prefix `+62`), akun langsung aktif, dan otomatis login (set Sanctum cookie). |
 | `GET` | `/api/v1/auth/check-availability?username=...&email=...` | Publik (throttle) | Cek keunikan username (*case-insensitive*) dan email di database. |
 | `POST` | `/api/v1/auth/login` | Publik (throttle) | Login via email/username + password (set Sanctum cookie). |
 | `POST` | `/api/v1/auth/logout` | Auth | Logout & invalidate session. |

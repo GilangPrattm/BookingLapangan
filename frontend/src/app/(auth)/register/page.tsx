@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { cn } from 'cn';
 import {
   AlertCircle,
@@ -27,7 +27,11 @@ import {
   getRedirectPathForRole,
 } from '@/lib/auth-hooks';
 import { markAuthActivity } from '@/lib/idle-session';
-import { type RegisterFormValues, registerSchema } from '@/lib/validators/auth';
+import {
+  type RegisterFormValues,
+  registerSchema,
+  sanitizeIndonesianLocalPhone,
+} from '@/lib/validators/auth';
 import type { User } from '@/types/api';
 
 export default function RegisterPage() {
@@ -55,6 +59,7 @@ export default function RegisterPage() {
       nama: '',
       username: '',
       email: '',
+      no_hp: '',
       password: '',
     },
   });
@@ -168,7 +173,7 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Buat Akun Baru"
-      subtitle="Cukup isi nama, username, email, dan password. Akun langsung aktif."
+      subtitle="Cukup isi nama, username, email, nomor HP, dan password. Akun langsung aktif."
       badgeText="Daftar Cepat 1 Menit"
     >
       {serverError && (
@@ -183,65 +188,67 @@ export default function RegisterPage() {
         className="space-y-4 lg:space-y-2.5"
         noValidate
       >
-        <div className="space-y-1">
-          <Label
-            htmlFor="nama"
-            className="text-xs font-semibold text-slate-700"
-          >
-            Nama Lengkap
-          </Label>
-          <Input
-            id="nama"
-            placeholder="Contoh: Budi Santoso"
-            className="h-10.5 rounded-xl lg:h-10"
-            aria-invalid={Boolean(errors.nama)}
-            {...register('nama')}
-          />
-          {errors.nama && (
-            <p className="text-xs text-red-600">{errors.nama.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          <Label
-            htmlFor="username"
-            className="text-xs font-semibold text-slate-700"
-          >
-            Username
-          </Label>
-          <div className="relative">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3 lg:gap-2.5">
+          <div className="space-y-1">
+            <Label
+              htmlFor="nama"
+              className="text-xs font-semibold text-slate-700"
+            >
+              Nama Lengkap
+            </Label>
             <Input
-              id="username"
-              placeholder="budisantoso"
-              className="h-10.5 rounded-xl pr-8 lg:h-10"
-              aria-invalid={
-                Boolean(errors.username) || usernameStatus === 'taken'
-              }
-              {...register('username')}
+              id="nama"
+              placeholder="Budi Santoso"
+              className="h-10.5 rounded-xl lg:h-10"
+              aria-invalid={Boolean(errors.nama)}
+              {...register('nama')}
             />
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">
-              {usernameStatus === 'checking' && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
-              )}
-              {usernameStatus === 'available' && (
-                <CheckCircle2 className="sf-animate-pop h-4 w-4 text-emerald-600" />
-              )}
-              {usernameStatus === 'taken' && (
-                <XCircle className="sf-animate-pop h-4 w-4 text-red-600" />
-              )}
-            </span>
+            {errors.nama && (
+              <p className="text-xs text-red-600">{errors.nama.message}</p>
+            )}
           </div>
-          {usernameStatus === 'taken' ? (
-            <p className="text-xs text-red-600">
-              Username sudah digunakan pengguna lain.
-            </p>
-          ) : errors.username ? (
-            <p className="text-xs text-red-600">{errors.username.message}</p>
-          ) : usernameStatus === 'available' ? (
-            <p className="text-xs text-emerald-600">
-              Username tersedia dan siap digunakan.
-            </p>
-          ) : null}
+
+          <div className="space-y-1">
+            <Label
+              htmlFor="username"
+              className="text-xs font-semibold text-slate-700"
+            >
+              Username
+            </Label>
+            <div className="relative">
+              <Input
+                id="username"
+                placeholder="budisantoso"
+                className="h-10.5 rounded-xl pr-8 lg:h-10"
+                aria-invalid={
+                  Boolean(errors.username) || usernameStatus === 'taken'
+                }
+                {...register('username')}
+              />
+              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">
+                {usernameStatus === 'checking' && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
+                )}
+                {usernameStatus === 'available' && (
+                  <CheckCircle2 className="sf-animate-pop h-4 w-4 text-emerald-600" />
+                )}
+                {usernameStatus === 'taken' && (
+                  <XCircle className="sf-animate-pop h-4 w-4 text-red-600" />
+                )}
+              </span>
+            </div>
+            {usernameStatus === 'taken' ? (
+              <p className="text-xs text-red-600">
+                Username sudah digunakan pengguna lain.
+              </p>
+            ) : errors.username ? (
+              <p className="text-xs text-red-600">{errors.username.message}</p>
+            ) : usernameStatus === 'available' ? (
+              <p className="text-xs text-emerald-600">
+                Username tersedia dan siap digunakan.
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="space-y-1">
@@ -278,6 +285,48 @@ export default function RegisterPage() {
             errors.email && (
               <p className="text-xs text-red-600">{errors.email.message}</p>
             )
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <Label
+            htmlFor="no_hp"
+            className="text-xs font-semibold text-slate-700"
+          >
+            No. WhatsApp / HP
+          </Label>
+          <Controller
+            control={control}
+            name="no_hp"
+            render={({ field }) => (
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl border-r border-slate-200 bg-slate-50 text-sm font-semibold text-slate-600">
+                  +62
+                </span>
+                <Input
+                  id="no_hp"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="81234567890"
+                  maxLength={12}
+                  className="h-10.5 rounded-xl pl-14 lg:h-10"
+                  aria-invalid={Boolean(errors.no_hp)}
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onChange={(event) =>
+                    field.onChange(
+                      sanitizeIndonesianLocalPhone(event.target.value)
+                    )
+                  }
+                />
+              </div>
+            )}
+          />
+          {errors.no_hp && (
+            <p className="text-xs text-red-600">{errors.no_hp.message}</p>
           )}
         </div>
 

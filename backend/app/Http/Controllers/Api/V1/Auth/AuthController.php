@@ -51,6 +51,7 @@ class AuthController extends Controller
                 $user->nama = trim($validated['nama']);
                 $user->username = $username;
                 $user->email = $email;
+                $user->no_hp = $validated['no_hp'];
                 $user->password = $validated['password']; // cast 'hashed' otomatis meng-hash
                 $user->role = 'user';
                 $user->status = 'aktif';
