@@ -17,7 +17,7 @@ export function AuthShell({
   badgeText = 'SportField Arena',
 }: AuthShellProps) {
   return (
-    <div className="relative flex min-h-[100dvh] bg-[#f6f8fb]">
+    <div className="relative flex min-h-[100dvh] bg-[#f6f8fb] lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden">
       {/* Panel Visual Kiri (Desktop) - Minimalis & Rapi */}
       <aside className="relative hidden w-[40%] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b63d6] via-[#0953b8] to-[#073b87] p-10 text-white lg:flex">
         <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-65" />
@@ -53,8 +53,8 @@ export function AuthShell({
       </aside>
 
       {/* Panel Form Kanan */}
-      <div className="relative flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8">
-        <div className="mb-6 flex w-full max-w-md items-center justify-between lg:justify-end">
+      <div className="relative flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:min-h-0 lg:overflow-y-auto lg:px-10 lg:py-3 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden xl:py-4">
+        <div className="mb-6 flex w-full max-w-md items-center justify-between lg:mb-2.5 lg:justify-end 2xl:mb-4">
           <Link href="/" className="lg:hidden">
             <SportFieldLogo size="sm" />
           </Link>
@@ -67,12 +67,12 @@ export function AuthShell({
           </Link>
         </div>
 
-        <div className="sf-animate-fade-up w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-blue-950/5 sm:p-8">
-          <div className="mb-6">
+        <div className="sf-animate-fade-up w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-blue-950/5 sm:p-8 lg:p-5 2xl:p-7">
+          <div className="mb-6 lg:mb-3.5 2xl:mb-5">
             <h1 className="font-heading text-2xl font-extrabold tracking-tight text-slate-900">
               {title}
             </h1>
-            <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>
+            <p className="mt-1.5 text-sm text-slate-500 lg:mt-1">{subtitle}</p>
           </div>
           {children}
         </div>

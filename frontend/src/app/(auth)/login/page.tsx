@@ -89,7 +89,7 @@ function LoginFormContent() {
       subtitle="Kelola jadwal booking, keranjang slot, dan keanggotaan Member VIP."
     >
       {isIdleNotice && (
-        <div className="sf-animate-pop mb-4 flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800">
+        <div className="sf-animate-pop mb-4 flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800 lg:mb-2.5 lg:py-2.5">
           <Clock className="h-4 w-4 shrink-0 text-[#0b63d6]" />
           <span>
             Anda telah logout otomatis karena tidak aktif selama 45 menit.
@@ -98,13 +98,17 @@ function LoginFormContent() {
       )}
 
       {serverError && (
-        <div className="sf-animate-shake mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+        <div className="sf-animate-shake mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 lg:mb-2.5 lg:py-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <span className="font-medium leading-relaxed">{serverError}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-4 lg:space-y-3"
+        noValidate
+      >
         <div className="space-y-1.5">
           <Label htmlFor="identifier" className="text-xs font-semibold text-slate-700">
             Email atau Username
@@ -115,7 +119,7 @@ function LoginFormContent() {
               id="identifier"
               placeholder="nama@email.com atau username"
               autoComplete="username"
-              className="h-11 rounded-xl pl-10 transition-all focus-visible:ring-[#0b63d6]/30"
+              className="h-11 rounded-xl pl-10 transition-all focus-visible:ring-[#0b63d6]/30 lg:h-10"
               aria-invalid={Boolean(errors.identifier)}
               {...register('identifier')}
             />
@@ -146,7 +150,7 @@ function LoginFormContent() {
               type={showPassword ? 'text' : 'password'}
               placeholder="Masukkan password Anda"
               autoComplete="current-password"
-              className="h-11 rounded-xl pr-10 pl-10 transition-all focus-visible:ring-[#0b63d6]/30"
+              className="h-11 rounded-xl pr-10 pl-10 transition-all focus-visible:ring-[#0b63d6]/30 lg:h-10"
               aria-invalid={Boolean(errors.password)}
               {...register('password')}
             />
@@ -175,14 +179,14 @@ function LoginFormContent() {
           size="lg"
           loading={isSubmitting}
           loadingText="Memproses Login..."
-          className="mt-2 w-full"
+          className="mt-2 h-11 w-full lg:mt-1 lg:h-10"
         >
           Masuk Sekarang
           <ArrowRight className="group-hover/button:translate-x-1" />
         </Button>
       </form>
 
-      <div className="mt-6 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-center">
+      <div className="mt-6 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-center lg:mt-3.5 lg:p-3">
         <p className="text-xs text-slate-600">
           Belum punya akun SportField?
         </p>
@@ -190,7 +194,7 @@ function LoginFormContent() {
           variant="outline"
           size="sm"
           render={<Link href="/register" />}
-          className="mt-2.5 w-full border-[#0b63d6]/30 text-[#0b63d6] hover:bg-[#e7f0ff]"
+          className="mt-2.5 h-8.5 w-full border-[#0b63d6]/30 text-[#0b63d6] hover:bg-[#e7f0ff] lg:mt-2"
         >
           Daftar Akun Baru
           <ArrowRight className="group-hover/button:translate-x-1" />

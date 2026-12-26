@@ -86,7 +86,7 @@
 |---|---|---|---|---|
 | [x] | `T-FE-01` | Buat `lib/api.ts` (fetch wrapper Sanctum CSRF + `credentials: 'include'` + error handler), `lib/format.ts` (`formatRupiah`, `formatTanggalIndo`), TypeScript types, dan provider TanStack Query + Sonner Toaster. | Semua | Request API otomatis membawa `X-XSRF-TOKEN` dan menampilkan pesan error yang ramah pengguna. |
 | [x] | `T-FE-02` | Bangun layout publik (`Navbar` glassmorphism, `CartDrawer` Sheet, `Footer` jam operasional) dan `AdminSidebar` biru gradasi + dropdown notifikasi. | `F-PUB-01`, `F-ADM-01` | Responsif di 375px & 1280px; menu aktif ter-highlight; badge keranjang sinkron desktop/mobile. |
-| [x] | `T-FE-03` | Bangun halaman `/login`, `/register` (langsung aktif & auto-login), `/lupa-password`, `/reset-password` dengan React Hook Form + Zod, plus idle logout otomatis 45 menit. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form + cek username real-time tampil; register langsung masuk dashboard; redirect otomatis sesuai role; tidak ada aktivitas 45 menit → logout otomatis. |
+| [x] | `T-FE-03` | Bangun halaman `/login`, `/register` (langsung aktif & auto-login), `/lupa-password`, `/reset-password` dengan React Hook Form + Zod, plus idle logout otomatis 45 menit. Tampilan desktop pas satu layar tanpa scroll. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form + cek username real-time tampil; register langsung masuk dashboard; redirect otomatis sesuai role; tidak ada aktivitas 45 menit → logout otomatis; halaman auth desktop tidak menghasilkan scrollbar. |
 
 ### 3.2 Halaman Publik, User, Booking & Member
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |

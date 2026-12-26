@@ -833,7 +833,7 @@ Diambil langsung dari `index.php` dan `header.php` (dimuat via `next/font/google
 ### 8.4 Kontrak Layout, Viewport, Z-Index & Animasi
 
 - **Landing Asimetris:** Seksi publik memakai grid asimetris 12 kolom (`7/5` bento zig-zag pada daftar lapangan, paket Member VIP vs Reguler, fasilitas, dan testimoni/FAQ) agar terhindar dari tampilan 3 kolom seragam dan otomatis collapse ke 1 kolom di `< 768px` tanpa horizontal overflow (`overflow-x: clip`).
-- **Viewport Mobile-Safe:** Halaman full-height menggunakan `min-h-[100dvh]` (bukan `100vh` / `h-screen`) serta batas lebar bacaan `max-w-[72ch]`.
+- **Viewport Mobile-Safe:** Halaman full-height menggunakan `min-h-[100dvh]` (bukan `100vh` / `h-screen`) serta batas lebar bacaan `max-w-[72ch]`. Khusus halaman auth (`AuthShell`), pada desktop (`>= 1024px`) tinggi dikunci `h-[100dvh]` + `overflow-hidden` dan spacing form dirapatkan sehingga halaman login/register pas satu layar tanpa scroll; pada mobile tetap dapat di-scroll.
 - **Kontrak Z-Index:** `base (0)` / `sticky-nav (100)` / `overlay (200–210)` / `modal (300–350)` / `toast (500)`.
 - **Performa Animasi:** Transisi spring (`stiffness: 120`, `damping: 20`), stagger list `120ms`, dan hover lift hanya menganimasikan `transform` & `opacity` tanpa memicu layout reflow.
 

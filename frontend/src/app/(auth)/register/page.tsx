@@ -172,13 +172,17 @@ export default function RegisterPage() {
       badgeText="Daftar Cepat 1 Menit"
     >
       {serverError && (
-        <div className="sf-animate-shake mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div className="sf-animate-shake mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 lg:mb-2.5 lg:py-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <span>{serverError}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-4 lg:space-y-2.5"
+        noValidate
+      >
         <div className="space-y-1">
           <Label
             htmlFor="nama"
@@ -189,7 +193,7 @@ export default function RegisterPage() {
           <Input
             id="nama"
             placeholder="Contoh: Budi Santoso"
-            className="h-10.5 rounded-xl"
+            className="h-10.5 rounded-xl lg:h-10"
             aria-invalid={Boolean(errors.nama)}
             {...register('nama')}
           />
@@ -209,7 +213,7 @@ export default function RegisterPage() {
             <Input
               id="username"
               placeholder="budisantoso"
-              className="h-10.5 rounded-xl pr-8"
+              className="h-10.5 rounded-xl pr-8 lg:h-10"
               aria-invalid={
                 Boolean(errors.username) || usernameStatus === 'taken'
               }
@@ -252,7 +256,7 @@ export default function RegisterPage() {
               id="email"
               type="email"
               placeholder="budi@gmail.com"
-              className="h-10.5 rounded-xl pr-8"
+              className="h-10.5 rounded-xl pr-8 lg:h-10"
               aria-invalid={Boolean(errors.email) || emailStatus === 'taken'}
               {...register('email')}
             />
@@ -289,7 +293,7 @@ export default function RegisterPage() {
               id="password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Min. 6 karakter, huruf besar/kecil & angka"
-              className="h-10.5 rounded-xl pr-10"
+              className="h-10.5 rounded-xl pr-10 lg:h-10"
               aria-invalid={Boolean(errors.password)}
               {...register('password')}
             />
@@ -334,14 +338,14 @@ export default function RegisterPage() {
           size="lg"
           loading={isSubmitting}
           loadingText="Membuat Akun..."
-          className="mt-2 w-full"
+          className="mt-2 h-11 w-full lg:mt-1 lg:h-10"
         >
           Daftar &amp; Masuk Otomatis
           <ArrowRight className="group-hover/button:translate-x-1" />
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-slate-500">
+      <p className="mt-5 text-center text-xs text-slate-500 lg:mt-3">
         Sudah punya akun?{' '}
         <Link
           href="/login"
