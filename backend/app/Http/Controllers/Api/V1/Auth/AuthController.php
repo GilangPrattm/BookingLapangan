@@ -6,11 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use App\Http\Requests\Auth\ResendVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\UserResource;
-use App\Mail\EmailVerificationMail;
 use App\Mail\ResetPasswordMail;
 use App\Models\User;
 use App\Support\ApiResponse;
@@ -32,11 +29,9 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $plainToken = Str::random(64);
-        $expiresAt = now()->addMinutes(60);
 
         try {
-            $user = DB::transaction(function () use ($validated, $plainToken): User {
+            $user = DB::transaction(function () use ($validated): User {
                 $username = trim($validated['username']);
                 $email = strtolower(trim($validated['email']));
 
@@ -56,22 +51,15 @@ class AuthController extends Controller
                 $user->nama = trim($validated['nama']);
                 $user->username = $username;
                 $user->email = $email;
-                $user->no_hp = trim($validated['no_hp']);
                 $user->password = $validated['password']; // cast 'hashed' otomatis meng-hash
                 $user->role = 'user';
                 $user->status = 'aktif';
-                $user->is_verified = false;
+                $user->is_verified = true;
+                $user->email_verified_at = now();
                 $user->otp_code = null;
                 $user->otp_expires_at = null;
+                $user->last_login_at = now();
                 $user->save();
-
-                DB::table('email_verification_tokens')->updateOrInsert(
-                    ['email' => $user->email],
-                    [
-                        'token' => Hash::make($plainToken),
-                        'created_at' => now(),
-                    ]
-                );
 
                 return $user;
             });
@@ -81,17 +69,16 @@ class AuthController extends Controller
             ]);
         }
 
-        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
-        $verifyUrl = $frontendUrl.'/verifikasi-email?token='.urlencode($plainToken).'&email='.urlencode($user->email);
+        // Registrasi langsung membuat sesi login aktif (tanpa verifikasi email).
+        Auth::guard('web')->login($user);
 
-        Mail::to($user->email)->send(new EmailVerificationMail($user->nama, $verifyUrl));
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         return $this->successResponse(
-            [
-                'email' => $user->email,
-                'verification_expires_at' => $expiresAt->toIso8601String(),
-            ],
-            'Registrasi berhasil! Link verifikasi telah dikirim ke email Anda. Klik link tersebut untuk mengaktifkan akun.',
+            new UserResource($user),
+            'Registrasi berhasil! Anda otomatis masuk.',
             201
         );
     }
@@ -115,90 +102,6 @@ class AuthController extends Controller
         return $this->successResponse($result, 'Pengecekan ketersediaan selesai.');
     }
 
-    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
-    {
-        $email = strtolower(trim($request->validated('email')));
-        $token = $request->validated('token');
-
-        $user = User::where('email', $email)->first();
-
-        if (! $user) {
-            return $this->errorResponse('Email tidak ditemukan.', 404);
-        }
-
-        if ($user->is_verified) {
-            DB::table('email_verification_tokens')->where('email', $email)->delete();
-
-            return $this->successResponse(
-                ['user' => new UserResource($user)],
-                'Akun sudah terverifikasi sebelumnya. Silakan login.'
-            );
-        }
-
-        $record = DB::table('email_verification_tokens')->where('email', $email)->first();
-
-        if (! $record || ! Hash::check($token, $record->token)) {
-            return $this->errorResponse('Link verifikasi tidak valid atau sudah digunakan.', 422);
-        }
-
-        if ($record->created_at && Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
-            return $this->errorResponse('Link verifikasi sudah kedaluwarsa (60 menit). Silakan kirim ulang link verifikasi.', 422);
-        }
-
-        DB::transaction(function () use ($user, $email): void {
-            $user->is_verified = true;
-            $user->email_verified_at = now();
-            $user->otp_code = null;
-            $user->otp_expires_at = null;
-            $user->save();
-
-            DB::table('email_verification_tokens')->where('email', $email)->delete();
-        });
-
-        return $this->successResponse(
-            ['user' => new UserResource($user)],
-            'Email berhasil diverifikasi! Akun Anda kini aktif dan siap digunakan untuk login.'
-        );
-    }
-
-    public function resendVerification(ResendVerificationRequest $request): JsonResponse
-    {
-        $email = strtolower(trim($request->validated('email')));
-        $user = User::where('email', $email)->first();
-
-        if (! $user) {
-            return $this->errorResponse('Email tidak terdaftar.', 404);
-        }
-
-        if ($user->is_verified) {
-            return $this->errorResponse('Akun sudah terverifikasi. Silakan langsung login.', 422);
-        }
-
-        $plainToken = Str::random(64);
-        $expiresAt = now()->addMinutes(60);
-
-        DB::table('email_verification_tokens')->updateOrInsert(
-            ['email' => $user->email],
-            [
-                'token' => Hash::make($plainToken),
-                'created_at' => now(),
-            ]
-        );
-
-        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
-        $verifyUrl = $frontendUrl.'/verifikasi-email?token='.urlencode($plainToken).'&email='.urlencode($user->email);
-
-        Mail::to($user->email)->send(new EmailVerificationMail($user->nama, $verifyUrl, true));
-
-        return $this->successResponse(
-            [
-                'email' => $user->email,
-                'verification_expires_at' => $expiresAt->toIso8601String(),
-            ],
-            'Link verifikasi baru telah dikirim ke email Anda.'
-        );
-    }
-
     public function login(LoginRequest $request): JsonResponse
     {
         $identifier = trim($request->validated('identifier'));
@@ -216,10 +119,6 @@ class AuthController extends Controller
 
         if (! $user->password || ! Hash::check($password, $user->password)) {
             return $this->errorResponse('Email/username atau password salah.', 401);
-        }
-
-        if (! $user->is_verified) {
-            return $this->errorResponse('Akun belum diverifikasi. Silakan cek email Anda dan klik link verifikasi.', 403);
         }
 
         if ($user->status !== 'aktif') {

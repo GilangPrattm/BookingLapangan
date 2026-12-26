@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
+import { clearAuthActivity } from '@/lib/idle-session';
 import type { User } from '@/types/api';
 
 export const AUTH_QUERY_KEY = ['auth', 'me'] as const;
@@ -31,6 +32,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.post<null>('/auth/logout'),
     onSuccess: () => {
+      clearAuthActivity();
       queryClient.setQueryData(AUTH_QUERY_KEY, null);
       queryClient.removeQueries({ queryKey: ['bookings', 'active-hold'] });
       queryClient.removeQueries({ queryKey: ['me'] });

@@ -24,7 +24,6 @@ import {
   Star,
   Wifi,
 } from 'lucide-react';
-import { HeroQuickBookingWidget } from '@/components/home/HeroQuickBookingWidget';
 import { PublicShell } from '@/components/layout/PublicShell';
 import {
   MotionReveal,
@@ -214,18 +213,11 @@ export default function HomePage() {
 
   return (
     <PublicShell>
-      {/* 1. HERO SECTION: Foto Arena Nyata + Deep Blue Gradient + Widget Jadwal Live */}
-      <section className="relative overflow-hidden bg-[#062859] py-[clamp(2.75rem,5vw,4.5rem)] text-white">
-        <Image
-          src="/images/arena-hero.jpg"
-          alt="SportField Indoor Badminton Arena"
-          fill
-          priority
-          className="object-cover object-center opacity-40"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#051d42]/95 via-[#083c87]/86 to-[#0b63d6]/74" />
-        <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-45" />
+      {/* 1. HERO SECTION: Copy Ringkas + Foto Arena Lapangan */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#062859] via-[#094ea8] to-[#0b63d6] py-[clamp(3rem,6vw,5rem)] text-white">
+        <div className="sf-court-grid pointer-events-none absolute inset-0 opacity-60" />
         <div className="sf-animate-float pointer-events-none absolute -top-24 -right-20 h-80 w-80 rounded-full bg-[#facc15]/20 blur-3xl" />
+        <div className="sf-animate-float-reverse pointer-events-none absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-sky-300/15 blur-3xl" />
 
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
           {/* Kiri: Value Hook & Quick CTAs */}
@@ -256,8 +248,8 @@ export default function HomePage() {
               transition={{ ...SPRING_TRANSITION, delay: 0.16 }}
               className="max-w-[58ch] text-sm leading-[1.6] text-blue-100/90 sm:text-base"
             >
-              Cek langsung jadwal kosong di panel kanan, ketuk jam yang Anda
-              inginkan, dan amankan lapangan dengan DP ringan 50% atau Lunas.
+              Lihat jadwal kosong secara real-time, pilih jam bermain favorit
+              Anda, dan amankan lapangan dengan DP ringan 50% atau Lunas.
             </motion.p>
 
             <motion.div
@@ -316,17 +308,23 @@ export default function HomePage() {
             </motion.div>
           </div>
 
-          {/* Kanan: Interactive Live Slot Quick-Booking Widget */}
+          {/* Kanan: Foto Arena Lapangan Badminton */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...SPRING_TRANSITION, delay: 0.16 }}
             className="lg:col-span-6"
           >
-            <HeroQuickBookingWidget
-              lapangans={lapangans}
-              isLoadingCourts={isLoading}
-            />
+            <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-white/25 bg-[#07377d] shadow-2xl shadow-slate-950/35 ring-1 ring-white/15">
+              <Image
+                src="/images/arena-hero.jpg"
+                alt="SportField Indoor Badminton Arena"
+                fill
+                priority
+                className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent" />
+            </div>
           </motion.div>
         </div>
       </section>

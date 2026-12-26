@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
+import { IdleLogoutGuard } from '@/components/auth/IdleLogoutGuard';
 import { CartProvider } from '@/stores/cart-context';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -29,6 +30,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
+        <IdleLogoutGuard />
         <CartProvider>
           {children}
           <Toaster

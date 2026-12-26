@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { cn } from 'cn';
 import {
@@ -21,10 +22,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, api } from '@/lib/api';
+import {
+  AUTH_QUERY_KEY,
+  getRedirectPathForRole,
+} from '@/lib/auth-hooks';
+import { markAuthActivity } from '@/lib/idle-session';
 import { type RegisterFormValues, registerSchema } from '@/lib/validators/auth';
+import type { User } from '@/types/api';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -47,7 +55,6 @@ export default function RegisterPage() {
       nama: '',
       username: '',
       email: '',
-      no_hp: '',
       password: '',
     },
   });
@@ -130,13 +137,15 @@ export default function RegisterPage() {
     }
 
     try {
-      const res = await api.post<{ email: string }>('/auth/register', values);
-      toast.success(
-        'Registrasi berhasil! Link verifikasi telah dikirim ke email Anda.'
-      );
-      router.push(
-        `/verifikasi-email?email=${encodeURIComponent(res.data.email)}&sent=1`
-      );
+      const res = await api.post<User>('/auth/register', values);
+      markAuthActivity();
+      queryClient.setQueryData(AUTH_QUERY_KEY, res.data);
+      await queryClient.invalidateQueries({
+        queryKey: ['bookings', 'active-hold'],
+      });
+
+      toast.success(`Akun berhasil dibuat. Selamat datang, ${res.data.nama}!`);
+      router.push(getRedirectPathForRole(res.data.role));
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
@@ -159,7 +168,7 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Buat Akun Baru"
-      subtitle="Daftar cepat cukup dengan nama, username, email, nomor HP, dan password."
+      subtitle="Cukup isi nama, username, email, dan password. Akun langsung aktif."
       badgeText="Daftar Cepat 1 Menit"
     >
       {serverError && (
@@ -189,67 +198,46 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label
-              htmlFor="username"
-              className="text-xs font-semibold text-slate-700"
-            >
-              Username
-            </Label>
-            <div className="relative">
-              <Input
-                id="username"
-                placeholder="budisantoso"
-                className="h-10.5 rounded-xl pr-8"
-                aria-invalid={
-                  Boolean(errors.username) || usernameStatus === 'taken'
-                }
-                {...register('username')}
-              />
-              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">
-                {usernameStatus === 'checking' && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
-                )}
-                {usernameStatus === 'available' && (
-                  <CheckCircle2 className="sf-animate-pop h-4 w-4 text-emerald-600" />
-                )}
-                {usernameStatus === 'taken' && (
-                  <XCircle className="sf-animate-pop h-4 w-4 text-red-600" />
-                )}
-              </span>
-            </div>
-            {usernameStatus === 'taken' ? (
-              <p className="text-xs text-red-600">
-                Username sudah digunakan pengguna lain.
-              </p>
-            ) : errors.username ? (
-              <p className="text-xs text-red-600">{errors.username.message}</p>
-            ) : usernameStatus === 'available' ? (
-              <p className="text-xs text-emerald-600">
-                Username tersedia dan siap digunakan.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1">
-            <Label
-              htmlFor="no_hp"
-              className="text-xs font-semibold text-slate-700"
-            >
-              No. WhatsApp / HP
-            </Label>
+        <div className="space-y-1">
+          <Label
+            htmlFor="username"
+            className="text-xs font-semibold text-slate-700"
+          >
+            Username
+          </Label>
+          <div className="relative">
             <Input
-              id="no_hp"
-              placeholder="081234567890"
-              className="h-10.5 rounded-xl"
-              aria-invalid={Boolean(errors.no_hp)}
-              {...register('no_hp')}
+              id="username"
+              placeholder="budisantoso"
+              className="h-10.5 rounded-xl pr-8"
+              aria-invalid={
+                Boolean(errors.username) || usernameStatus === 'taken'
+              }
+              {...register('username')}
             />
-            {errors.no_hp && (
-              <p className="text-xs text-red-600">{errors.no_hp.message}</p>
-            )}
+            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">
+              {usernameStatus === 'checking' && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
+              )}
+              {usernameStatus === 'available' && (
+                <CheckCircle2 className="sf-animate-pop h-4 w-4 text-emerald-600" />
+              )}
+              {usernameStatus === 'taken' && (
+                <XCircle className="sf-animate-pop h-4 w-4 text-red-600" />
+              )}
+            </span>
           </div>
+          {usernameStatus === 'taken' ? (
+            <p className="text-xs text-red-600">
+              Username sudah digunakan pengguna lain.
+            </p>
+          ) : errors.username ? (
+            <p className="text-xs text-red-600">{errors.username.message}</p>
+          ) : usernameStatus === 'available' ? (
+            <p className="text-xs text-emerald-600">
+              Username tersedia dan siap digunakan.
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-1">
@@ -257,7 +245,7 @@ export default function RegisterPage() {
             htmlFor="email"
             className="text-xs font-semibold text-slate-700"
           >
-            Email Aktif (Semua domain valid)
+            Email (Semua domain valid)
           </Label>
           <div className="relative">
             <Input
@@ -345,10 +333,10 @@ export default function RegisterPage() {
           type="submit"
           size="lg"
           loading={isSubmitting}
-          loadingText="Mendaftarkan Akun..."
+          loadingText="Membuat Akun..."
           className="mt-2 w-full"
         >
-          Daftar &amp; Kirim Link Verifikasi
+          Daftar &amp; Masuk Otomatis
           <ArrowRight className="group-hover/button:translate-x-1" />
         </Button>
       </form>

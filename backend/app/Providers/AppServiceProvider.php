@@ -16,42 +16,49 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        RateLimiter::for('auth-login', function (Request $request) {
-            $key = strtolower((string) $request->input('identifier', '')).'|'.$request->ip();
+        $tooManyLogin = function () {
+            return response()->json([
+                'message' => 'Terlalu banyak percobaan login. Silakan coba lagi dalam 1 menit.',
+            ], 429);
+        };
 
-            return Limit::perMinute(10)->by($key)->response(function () {
-                return response()->json([
-                    'message' => 'Terlalu banyak percobaan login. Silakan coba lagi dalam 1 menit.',
-                ], 429);
-            });
+        RateLimiter::for('auth-login', function (Request $request) use ($tooManyLogin) {
+            $key = strtolower(trim((string) $request->input('identifier', '')));
+
+            return [
+                Limit::perMinute(5)->by($key.'|'.$request->ip())->response($tooManyLogin),
+                Limit::perMinute(15)->by('login-ip:'.$request->ip())->response($tooManyLogin),
+            ];
         });
 
         RateLimiter::for('auth-register', function (Request $request) {
-            return Limit::perMinute(6)->by($request->ip());
-        });
-
-        RateLimiter::for('auth-otp', function (Request $request) {
-            $key = strtolower((string) $request->input('email', '')).'|'.$request->ip();
-
-            return Limit::perMinute(5)->by($key)->response(function () {
+            return Limit::perMinute(3)->by($request->ip())->response(function () {
                 return response()->json([
-                    'message' => 'Terlalu banyak permintaan OTP. Silakan tunggu sebentar.',
+                    'message' => 'Terlalu banyak percobaan registrasi. Silakan coba lagi dalam 1 menit.',
                 ], 429);
             });
         });
 
         RateLimiter::for('auth-reset', function (Request $request) {
-            $key = strtolower((string) $request->input('email', '')).'|'.$request->ip();
-
-            return Limit::perMinute(5)->by($key)->response(function () {
+            $email = strtolower(trim((string) $request->input('email', '')));
+            $response = function () {
                 return response()->json([
-                    'message' => 'Terlalu banyak permintaan reset password. Silakan coba lagi nanti.',
+                    'message' => 'Terlalu banyak permintaan reset password. Silakan coba lagi dalam 1 menit.',
                 ], 429);
-            });
+            };
+
+            return [
+                Limit::perMinute(3)->by($email.'|'.$request->ip())->response($response),
+                Limit::perMinute(10)->by('reset-ip:'.$request->ip())->response($response),
+            ];
         });
 
         RateLimiter::for('auth-availability', function (Request $request) {
-            return Limit::perMinute(30)->by($request->ip());
+            return Limit::perMinute(20)->by($request->ip())->response(function () {
+                return response()->json([
+                    'message' => 'Terlalu banyak pengecekan ketersediaan. Silakan tunggu sebentar.',
+                ], 429);
+            });
         });
     }
 }

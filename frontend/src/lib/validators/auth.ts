@@ -39,11 +39,6 @@ export const registerSchema = z.object({
     .trim()
     .min(1, 'Email wajib diisi.')
     .email('Format email tidak valid.'),
-  no_hp: z
-    .string()
-    .trim()
-    .min(8, 'Nomor WhatsApp/HP minimal 8 digit.')
-    .max(25, 'Nomor WhatsApp/HP maksimal 25 karakter.'),
   password: z
     .string()
     .min(6, 'Password minimal 6 karakter.')
@@ -53,18 +48,6 @@ export const registerSchema = z.object({
 });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
-
-export const resendVerificationSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Email wajib diisi.')
-    .email('Format email tidak valid.'),
-});
-
-export type ResendVerificationFormValues = z.infer<
-  typeof resendVerificationSchema
->;
 
 export const forgotPasswordSchema = z.object({
   email: z

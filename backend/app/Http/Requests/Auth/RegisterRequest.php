@@ -20,7 +20,6 @@ class RegisterRequest extends FormRequest
             'nama' => is_string($this->input('nama')) ? trim($this->input('nama')) : $this->input('nama'),
             'username' => is_string($this->input('username')) ? trim($this->input('username')) : $this->input('username'),
             'email' => is_string($this->input('email')) ? strtolower(trim($this->input('email'))) : $this->input('email'),
-            'no_hp' => is_string($this->input('no_hp')) ? trim($this->input('no_hp')) : $this->input('no_hp'),
         ]);
     }
 
@@ -53,7 +52,6 @@ class RegisterRequest extends FormRequest
                     }
                 },
             ],
-            'no_hp' => ['required', 'string', 'min:8', 'max:25'],
             'password' => ['required', Password::min(6)->mixedCase()->numbers()],
         ];
     }
@@ -67,7 +65,6 @@ class RegisterRequest extends FormRequest
             'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, strip, dan garis bawah.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'no_hp.required' => 'Nomor WhatsApp/HP wajib diisi.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 6 karakter.',
             'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
