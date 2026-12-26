@@ -52,7 +52,7 @@ Berdasarkan `users.role` (`bookinglapanganb23.users`), `admin/auth_check.php`, `
 | Peran | Kode Role | Deskripsi |
 |---|---|---|
 | **Tamu (Guest)** | *(belum login)* | Pengunjung publik. Bisa melihat landing page, lapangan, fasilitas, FAQ, testimoni, dan ketersediaan slot jadwal, namun harus login untuk checkout, daftar member, mengirim saran, dan melihat riwayat. |
-| **Pengguna (User)** | `user` | Akun terdaftar & terverifikasi email. Bisa booking reguler, mengelola keranjang, bayar DP/lunas, melihat riwayat, reschedule reguler, ajukan batal/refund, daftar member, kirim saran, dan kelola profil. |
+| **Pengguna (User)** | `user` | Akun terdaftar (langsung aktif tanpa verifikasi email). Bisa booking reguler, mengelola keranjang, bayar DP/lunas, melihat riwayat, reschedule reguler, ajukan batal/refund, daftar member, kirim saran, dan kelola profil. |
 | **Member** | `member` | Pengguna yang pendaftaran membership-nya sudah diverifikasi/diaktifkan admin dan masih berlaku (`tanggal_berakhir >= hari ini`). Memiliki akses sama seperti `user` ditambah badge VIP, status aktif di dashboard, riwayat jadwal member, serta hak reschedule jadwal member (kuota 3x per paket). |
 | **Admin** | `admin` | Pengelola lapangan. Mengakses seluruh panel admin: dashboard analitik, lapangan, jam operasional & jadwal, booking & walk-in, verifikasi pembayaran & pelunasan offline, refund, member & jadwal member, produk tambahan, keuangan & pengeluaran, saran, pengguna/admin, dan pengaturan halaman depan. |
 
@@ -75,8 +75,8 @@ Semua fitur di bawah berasal langsung dari proyek lama beserta file sumbernya. U
 
 | ID | Fitur | Deskripsi Singkat | Sumber Proyek Lama | Kriteria Selesai (Acceptance Criteria) |
 |---|---|---|---|---|
-| `F-AUTH-01` | Registrasi & Verifikasi Link Email | Daftar akun simpel (nama, username, email — **semua domain email valid**, no HP, dan password). Cek keunikan username (*case-insensitive*) dan email di database saat pengisian dan saat pembuatan akun. Sistem mengirim link verifikasi (berlaku 60 menit) via email; saat diklik akun otomatis terverifikasi. | `auth/register.php`, `auth/php/register_process.php`, `auth/verify.php`, `auth/php/verify_otp_process.php`, `auth/resend.php`, `auth/php/resend_otp.php`, `auth/php/check_email.php`, `auth/php/check_username.php` | Password ter-hash (`Hash::make`), validasi minimal 6 karakter + huruf kecil + huruf besar + angka; menerima semua email valid (tidak dibatasi domain); username unik (*case-insensitive*) dicek di backend & database; tanpa field pekerjaan & konfirmasi password; link verifikasi expired/salah ditolak; setelah klik link `is_verified = true`, `email_verified_at` terisi, dan token verifikasi dihapus; endpoint register/verify/resend diberi rate limit. |
-| `F-AUTH-02` | Login & Logout (SPA Cookie) | Login dengan email **atau** username (username peka huruf besar/kecil sesuai proyek lama) dan password. Menolak akun belum terverifikasi (`is_verified = false`) atau `status = nonaktif`. Mengupdate `last_login`. Redirect ke dashboard admin jika `admin`, atau beranda/dashboard jika `user`/`member`. | `auth/login.php`, `auth/php/logout.php`, `admin/logout.php` | Menggunakan Laravel Sanctum mode SPA (cookie `HttpOnly` + CSRF token); tidak menyimpan token di `localStorage`; logout menghancurkan session dan cookie; sesi tidak aktif habis sesuai konfigurasi session. |
+| `F-AUTH-01` | Registrasi Sederhana & Auto-Login | Daftar akun simpel (nama, username, email — **semua domain email valid**, dan password; tanpa nomor HP). Cek keunikan username (*case-insensitive*) dan email di database saat pengisian dan saat pembuatan akun. Tidak ada verifikasi email; akun langsung aktif dan otomatis login setelah register berhasil. | `auth/register.php`, `auth/php/register_process.php`, `auth/php/check_email.php`, `auth/php/check_username.php` | Password ter-hash (`Hash::make`), validasi minimal 6 karakter + huruf kecil + huruf besar + angka; menerima semua email valid (tidak dibatasi domain); username unik (*case-insensitive*) dicek di backend & database; tanpa field pekerjaan & konfirmasi password; `is_verified = true` dan `email_verified_at` terisi otomatis saat register; sesi Sanctum langsung aktif; endpoint register diberi rate limit ketat. |
+| `F-AUTH-02` | Login & Logout (SPA Cookie) | Login dengan email **atau** username (username peka huruf besar/kecil sesuai proyek lama) dan password. Akun `status = nonaktif` ditolak. Mengupdate `last_login`. Redirect ke dashboard admin jika `admin`, atau beranda/dashboard jika `user`/`member`. Logout otomatis setelah **45 menit** tidak ada aktivitas di web. | `auth/login.php`, `auth/php/logout.php`, `admin/logout.php` | Menggunakan Laravel Sanctum mode SPA (cookie `HttpOnly` + CSRF token); tidak menyimpan token di `localStorage`; logout menghancurkan session dan cookie; frontend + session backend mengakhiri sesi setelah 45 menit idle; endpoint login diberi rate limit ketat. |
 | `F-AUTH-03` | Lupa & Reset Password | Pengguna memasukkan email, sistem membuat token acak (`random_bytes` / `Str::random`), menyimpan hash token dengan masa berlaku 10 menit, mengirim link reset via email, dan memperbarui password setelah verifikasi token. | `auth/forgot.php`, `auth/php/send_reset_link.php`, `auth/reset_password.php`, `auth/php/update_password.php` | Token kadaluarsa/tidak valid ditolak; setelah reset berhasil token langsung dihapus; password baru memenuhi aturan keamanan yang sama seperti registrasi; endpoint diberi rate limit. |
 
 ### 4.3 Dashboard & Profil Pengguna
@@ -193,8 +193,8 @@ Halaman Member
 10. DP booking reguler adalah **50%** dari grand total (sewa + produk tambahan). Durasi hold slot: **7 menit** untuk reguler, **10 menit** untuk member. Jam operasional default seeder: **Senin–Sabtu `07:00–23:00`**, **Minggu `08:00–22:00`** (keputusan pemilik proyek).
 11. Booking `disetujui` yang waktu mainnya sudah lewat otomatis berubah menjadi `selesai` (`admin/booking.php`).
 12. Membership yang melewati `tanggal_berakhir` otomatis berubah menjadi `nonaktif`, jadwal membernya ikut `nonaktif`, dan role user kembali menjadi `user` (`admin/member.php`).
-13. Registrasi akun: menerima **semua domain email valid**; username unik (*case-insensitive*) dicek terhadap database; password minimal 6 karakter dan harus memuat huruf kecil, huruf besar, serta angka; link verifikasi email berlaku **60 menit** dan langsung memverifikasi akun saat diklik; token reset password berlaku 10 menit (`auth/php/register_process.php`, `auth/php/send_reset_link.php`, keputusan pemilik proyek).
-14. Username login dicek *case-sensitive* (`auth/login.php`).
+13. Registrasi akun: menerima **semua domain email valid**; username unik (*case-insensitive*) dicek terhadap database; password minimal 6 karakter dan harus memuat huruf kecil, huruf besar, serta angka; **tanpa verifikasi email** — akun langsung aktif (`is_verified = true`) dan otomatis login setelah registrasi; token reset password berlaku 10 menit (`auth/php/register_process.php`, `auth/php/send_reset_link.php`, keputusan pemilik proyek).
+14. Username login dicek *case-sensitive* (`auth/login.php`); pengguna yang tidak aktif di web selama **45 menit** otomatis logout (`SESSION_LIFETIME=45` + idle timer frontend).
 15. Slot yang ditandai `hold` tidak bisa diambil user lain selama `expired_at > NOW()`, dan otomatis dilepas bila melewati waktu batas (`booking.php`, `include_user/release_slots.php`).
 16. Setiap tambah/edit/hapus `pengeluaran` otomatis tersinkron ke tabel `keuangans` dalam satu transaksi database agar laporan laba bersih selalu akurat (keputusan pemilik proyek).
 
@@ -208,7 +208,7 @@ Halaman Member
    - Semua query memakai Eloquent / Query Builder terparameterisasi (bebas SQL injection).
    - Laravel Policy & Middleware berbasis role di **setiap** endpoint terproteksi.
    - Upload file divalidasi berdasarkan MIME type asli & ukuran, disimpan dengan nama UUID acak di storage Laravel (non-eksekusi PHP). File sensitif (bukti pembayaran & bukti refund) dilayani melalui endpoint terotorisasi, bukan URL publik terbuka.
-   - Rate limiting pada endpoint autentikasi (login, register, verify-email, resend-verification, forgot/reset password).
+   - Rate limiting pada endpoint autentikasi: login 5 percobaan/menit per identifier+IP (dan 15/menit per IP), register 3/menit per IP, check-availability 20/menit per IP, forgot/reset password 3/menit per email+IP.
    - Tidak ada kredensial/rahasia di repository Git (`.env` di-gitignore).
 2. **Keandalan & Integritas Data**:
    - Single source of truth untuk pencatatan keuangan (hapus duplikasi antara trigger SQL & kode PHP).
@@ -270,6 +270,7 @@ Bagian ini berisi usulan fitur/perbaikan baru. Status **Disetujui** akan masuk k
 | 11 | Penyatuan `pengeluarans` & `keuangans` | **Ya**, otomatis tersinkron ke `keuangans`. |
 | 12 | Reschedule & refund member | Reschedule **wajib dalam masa aktif paket** (`tanggal_mulai`–`tanggal_berakhir`) dan **tanpa refund mandiri**. |
 | 13 | Tombol Tolak Member di admin | **Ya, ditambahkan** (dengan pelepasan slot otomatis). |
+| 14 | Alur auth versi portofolio | Register sederhana (nama, username, email, password) tanpa verifikasi email & auto-login; login hanya cek kredensial + status aktif; auto logout setelah 45 menit idle; rate limit auth diperketat. |
 | — | Banner/popup disclaimer proyek | **Dihilangkan** (tidak ditampilkan). |
 
 ### 10.2 Masih Terbuka

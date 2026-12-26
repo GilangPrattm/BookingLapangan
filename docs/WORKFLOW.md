@@ -123,7 +123,7 @@ Jalankan dari `backend/`:
 php artisan test
 ```
 Fokus tes wajib:
-1. **Autentikasi & Otorisasi**: register, verifikasi OTP, login email/username (termasuk case-sensitive username), akun belum verifikasi ditolak, non-admin ditolak `403` pada `/api/v1/admin/*`, user A tidak bisa mengakses/mengubah/menghapus booking atau file bukti bayar user B.
+1. **Autentikasi & Otorisasi**: register langsung aktif + auto-login, login email/username (termasuk case-sensitive username), akun nonaktif ditolak `403`, rate limit auth mengembalikan `429`, non-admin ditolak `403` pada `/api/v1/admin/*`, user A tidak bisa mengakses/mengubah/menghapus booking atau file bukti bayar user B.
 2. **Pencegahan Double Booking**: dua transaksi checkout atau hold pada slot yang sama — yang kedua wajib mendapat `409 Conflict` dan tidak membuat booking ganda.
 3. **Integritas Harga Server-Side**: kirim field palsu (`harga: 1`, `total_amount: 1`, `jumlah_refund: 9999999`) — pastikan backend mengabaikan atau menghitung ulang sesuai harga DB.
 4. **Reschedule & Refund**: batas waktu, kuota 1x reguler, kuota 3x member, refund proporsional DP.

@@ -50,10 +50,11 @@ flowchart LR
 
 Bayangkan **session Laravel seperti biasa**, bedanya HTML-nya dibuat oleh Next.js, bukan Blade:
 1. Sebelum login/register, frontend memanggil `GET /sanctum/csrf-cookie` (dengan `credentials: 'include'`). Backend mengirim cookie `XSRF-TOKEN`.
-2. Saat submit login, frontend mengirim `POST /api/v1/auth/login` beserta header `X-XSRF-TOKEN` dan `credentials: 'include'`.
-3. Laravel memeriksa kredensial dan mengirim cookie session `HttpOnly` (JS di browser **tidak** bisa membacanya — aman dari XSS).
+2. Saat submit login/register, frontend mengirim `POST /api/v1/auth/login` atau `POST /api/v1/auth/register` beserta header `X-XSRF-TOKEN` dan `credentials: 'include'`.
+3. Laravel memeriksa kredensial (atau membuat akun langsung aktif) dan mengirim cookie session `HttpOnly` (JS di browser **tidak** bisa membacanya — aman dari XSS).
 4. Semua request berikutnya ke `/api/v1/...` otomatis menyertakan cookie tersebut, sehingga `auth:sanctum` mengenali `$request->user()`.
-5. Syarat agar cookie bekerja di Laragon: frontend dan backend harus dianggap **same-site** (misalnya sama-sama `localhost` beda port: `localhost:3000` & `localhost:8000`, **atau** sama-sama subdomain `*.test`: `app.booklapangan.test` & `api.booklapangan.test` dengan `SESSION_DOMAIN=.booklapangan.test`).
+5. Frontend memasang idle timer global (`IdleLogoutGuard`) selama 45 menit; jika tidak ada aktivitas, frontend memanggil `/auth/logout`, membersihkan cache auth, dan mengarahkan ke `/login?reason=idle`. Backend juga memakai `SESSION_LIFETIME=45` sebagai pengaman tambahan.
+6. Syarat agar cookie bekerja di Laragon: frontend dan backend harus dianggap **same-site** (misalnya sama-sama `localhost` beda port: `localhost:3000` & `localhost:8000`, **atau** sama-sama subdomain `*.test`: `app.booklapangan.test` & `api.booklapangan.test` dengan `SESSION_DOMAIN=.booklapangan.test`).
 
 ### 1.3 Penanganan Aturan Bisnis Wajib
 
@@ -397,7 +398,7 @@ erDiagram
 
 | Tabel Baru | Tabel Lama | Perubahan Utama |
 |---|---|---|
-| `users` | `users` | `id` bigint PK, `username` dibuat **UNIQUE** (*case-insensitive*), token verifikasi link email disimpan ter-hash di tabel `email_verification_tokens` (berlaku 60 menit), `reset_token` dipindah ke tabel `password_reset_tokens`; `role` (`admin`, `member`, `user`), `status` (`aktif`, `nonaktif`). |
+| `users` | `users` | `id` bigint PK, `username` dibuat **UNIQUE** (*case-insensitive*), `reset_token` dipindah ke tabel `password_reset_tokens`; `role` (`admin`, `member`, `user`), `status` (`aktif`, `nonaktif`). Registrasi baru langsung `is_verified = true` tanpa alur verifikasi email (tabel `email_verification_tokens` dipertahankan sebagai skema lama). |
 | `lapangans` | `lapangan` | Kolom sama (`nama_lapangan`, `tipe`, `harga_per_jam`, `harga_per_jam_member`, `deskripsi`, `foto`, `status`). |
 | `jam_operasionals` | `jam_operasional` | Tambah UNIQUE KEY pada `hari` (`Senin`–`Minggu`). |
 | `jadwal_waktus` | `jadwal_waktu` | Tambah UNIQUE KEY `(lapangan_id, jam_mulai, jam_selesai)`. |
@@ -465,10 +466,8 @@ erDiagram
 | Method | Endpoint | Akses | Deskripsi |
 |---|---|---|---|
 | `GET` | `/sanctum/csrf-cookie` | Publik | Mengambil cookie CSRF sebelum request mutasi. |
-| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru (unik username) & kirim link verifikasi email. |
+| `POST` | `/api/v1/auth/register` | Publik (throttle) | Registrasi user baru (unik username), akun langsung aktif, dan otomatis login (set Sanctum cookie). |
 | `GET` | `/api/v1/auth/check-availability?username=...&email=...` | Publik (throttle) | Cek keunikan username (*case-insensitive*) dan email di database. |
-| `POST` | `/api/v1/auth/verify-email` | Publik (throttle) | Verifikasi token link email (berlaku 60 menit) & aktifkan akun. |
-| `POST` | `/api/v1/auth/resend-verification` | Publik (throttle) | Kirim ulang link verifikasi ke email pendaftar. |
 | `POST` | `/api/v1/auth/login` | Publik (throttle) | Login via email/username + password (set Sanctum cookie). |
 | `POST` | `/api/v1/auth/logout` | Auth | Logout & invalidate session. |
 | `POST` | `/api/v1/auth/forgot-password` | Publik (throttle) | Kirim link reset password ke email. |
@@ -734,7 +733,7 @@ BookLapanganBaru/
     ├── src/
     │   ├── app/
     │   │   ├── (public)/            # Landing page, lapangan/booking, member, kontak
-    │   │   ├── (auth)/              # login, register, verifikasi-email, lupa-password, reset-password
+    │   │   ├── (auth)/              # login, register, lupa-password, reset-password (verifikasi-email diarahkan ke login)
     │   │   ├── (user)/              # dashboard, checkout (produk-tambahan, pembayaran), riwayat
     │   │   └── admin/               # panel admin lengkap
     │   ├── components/

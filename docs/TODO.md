@@ -32,9 +32,9 @@
 ### 2.2 Autentikasi, Middleware & Helper API
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [x] | `T-BE-04` | Buat format envelope response JSON standar, middleware `EnsureUserRole`, dan throttle rate limiter auth. | `F-AUTH-02` | Endpoint admin mengembalikan `401` jika belum login dan `403` jika role `user`/`member`. |
-| [x] | `T-BE-05` | Implementasi `POST /auth/register` (terima semua email valid & unik username *case-insensitive*), `GET /auth/check-availability`, `POST /auth/verify-email`, `POST /auth/resend-verification` + Mailable link verifikasi HTML (**SportField**, berlaku 60 menit). | `F-AUTH-01` | Feature test register (email domain bebas & tolak duplikat username) → link verifikasi email terkirim → link salah/expired ditolak → klik link mengaktifkan akun. |
-| [x] | `T-BE-06` | Implementasi `POST /auth/login` (email/username case-sensitive), `POST /auth/logout`, `GET /auth/me`. | `F-AUTH-02` | Login sukses mengembalikan cookie sesi; akun `is_verified=false` / `nonaktif` ditolak `403`/`422`; logout membatalkan sesi. |
+| [x] | `T-BE-04` | Buat format envelope response JSON standar, middleware `EnsureUserRole`, dan throttle rate limiter auth (login 5/menit per identifier+IP & 15/menit per IP, register 3/menit, availability 20/menit, reset 3/menit). | `F-AUTH-02` | Endpoint admin mengembalikan `401` jika belum login dan `403` jika role `user`/`member`; percobaan melebihi batas mengembalikan `429`. |
+| [x] | `T-BE-05` | Implementasi `POST /auth/register` (nama, username, email, password; tanpa nomor HP & tanpa verifikasi email), `GET /auth/check-availability`; akun langsung aktif dan otomatis login. | `F-AUTH-01` | Feature test register langsung `is_verified=true` & terautentikasi tanpa mengirim email; tolak duplikat username; rate limit register. |
+| [x] | `T-BE-06` | Implementasi `POST /auth/login` (email/username case-sensitive), `POST /auth/logout`, `GET /auth/me`, `SESSION_LIFETIME=45`. | `F-AUTH-02` | Login sukses mengembalikan cookie sesi; akun `nonaktif` ditolak `403`; logout membatalkan sesi; sesi idle habis setelah 45 menit. |
 | [x] | `T-BE-07` | Implementasi `POST /auth/forgot-password` & `POST /auth/reset-password` memakai `password_reset_tokens` (berlaku 10 menit). | `F-AUTH-03` | Token valid berhasil ganti password dan langsung hangus; token expired ditolak. |
 
 ### 2.3 Endpoint Publik & Profil Pengguna
@@ -86,7 +86,7 @@
 |---|---|---|---|---|
 | [x] | `T-FE-01` | Buat `lib/api.ts` (fetch wrapper Sanctum CSRF + `credentials: 'include'` + error handler), `lib/format.ts` (`formatRupiah`, `formatTanggalIndo`), TypeScript types, dan provider TanStack Query + Sonner Toaster. | Semua | Request API otomatis membawa `X-XSRF-TOKEN` dan menampilkan pesan error yang ramah pengguna. |
 | [x] | `T-FE-02` | Bangun layout publik (`Navbar` glassmorphism, `CartDrawer` Sheet, `Footer` jam operasional) dan `AdminSidebar` biru gradasi + dropdown notifikasi. | `F-PUB-01`, `F-ADM-01` | Responsif di 375px & 1280px; menu aktif ter-highlight; badge keranjang sinkron desktop/mobile. |
-| [x] | `T-FE-03` | Bangun halaman `/login`, `/register`, `/verifikasi-email` (auto-verifikasi saat link email diklik + kirim ulang link), `/lupa-password`, `/reset-password` dengan React Hook Form + Zod. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form + cek username real-time tampil; klik link verifikasi langsung mengaktifkan akun; redirect otomatis sesuai role setelah login. |
+| [x] | `T-FE-03` | Bangun halaman `/login`, `/register` (langsung aktif & auto-login), `/lupa-password`, `/reset-password` dengan React Hook Form + Zod, plus idle logout otomatis 45 menit. | `F-AUTH-01`, `F-AUTH-02`, `F-AUTH-03` | Validasi form + cek username real-time tampil; register langsung masuk dashboard; redirect otomatis sesuai role; tidak ada aktivitas 45 menit → logout otomatis. |
 
 ### 3.2 Halaman Publik, User, Booking & Member
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
@@ -115,7 +115,7 @@
 
 | Status | ID | Tugas | Rujukan PRD | Cara Verifikasi |
 |---|---|---|---|---|
-| [x] | `T-INT-01` | Uji alur lengkap Registrasi → OTP (Mailpit/log) → Login → Refresh → Logout → Lupa/Reset Password lintas `localhost:3000` & `localhost:8000`. | `F-AUTH-01`–`03` | Sesi Sanctum bertahan saat reload dan benar-benar hilang setelah logout. |
+| [x] | `T-INT-01` | Uji alur lengkap Registrasi (langsung aktif & auto-login) → Refresh → Logout → Lupa/Reset Password lintas `localhost:3000` & `localhost:8000`, termasuk auto-logout idle 45 menit. | `F-AUTH-01`–`03` | Sesi Sanctum bertahan saat reload dan benar-benar hilang setelah logout/idle. |
 | [x] | `T-INT-02` | Uji alur lengkap Booking Reguler → Keranjang multi-lapangan → Produk Tambahan → Bayar DP → Admin Verifikasi → Cek Keuangan → Admin Pelunasan Offline → Cek Riwayat & QR Code. | `F-BKG-01`–`05`, `F-RWY-01`, `F-ADM-05` | Total di booking, pembayaran, keuangan, dan invoice 100% cocok tanpa entri ganda. |
 | [x] | `T-INT-03` | Uji alur lengkap Reschedule Reguler, Pengajuan Refund → Admin Approve (upload bukti) → User lihat bukti refund. | `F-RWY-02`, `F-RWY-03`, `F-ADM-06` | File bukti refund hanya bisa dibuka oleh pemilik booking & admin. |
 | [x] | `T-INT-04` | Uji alur lengkap Pendaftaran Member 4 langkah → Admin Validasi → User dapat badge VIP → Reschedule Member (cek log history). | `F-MBR-01`, `F-RWY-04`, `F-ADM-07` | `users.role` berubah `member`, kuota ubah berkurang 3 → 2. |

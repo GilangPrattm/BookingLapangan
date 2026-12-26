@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
   KeyRound,
@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, api } from '@/lib/api';
 import { AUTH_QUERY_KEY, getRedirectPathForRole } from '@/lib/auth-hooks';
+import { markAuthActivity } from '@/lib/idle-session';
 import { type LoginFormValues, loginSchema } from '@/lib/validators/auth';
 import type { User } from '@/types/api';
 
@@ -32,15 +33,13 @@ function LoginFormContent() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [needsVerify, setNeedsVerify] = useState(false);
 
-  const isVerifiedNotice = searchParams.get('verified') === '1';
+  const isIdleNotice = searchParams.get('reason') === 'idle';
   const redirectParam = searchParams.get('redirect');
 
   const {
     register,
     handleSubmit,
-    getValues,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -52,10 +51,10 @@ function LoginFormContent() {
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
-    setNeedsVerify(false);
 
     try {
       const res = await api.post<User>('/auth/login', values);
+      markAuthActivity();
       queryClient.setQueryData(AUTH_QUERY_KEY, res.data);
       await queryClient.invalidateQueries({
         queryKey: ['bookings', 'active-hold'],
@@ -78,12 +77,6 @@ function LoginFormContent() {
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
-        if (
-          err.status === 403 &&
-          err.message.toLowerCase().includes('belum diverifikasi')
-        ) {
-          setNeedsVerify(true);
-        }
       } else {
         setServerError('Tidak dapat terhubung ke server. Coba lagi.');
       }
@@ -95,36 +88,19 @@ function LoginFormContent() {
       title="Masuk ke Akun Anda"
       subtitle="Kelola jadwal booking, keranjang slot, dan keanggotaan Member VIP."
     >
-      {isVerifiedNotice && (
-        <div className="sf-animate-pop mb-4 flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>Email Anda sudah terverifikasi! Silakan masuk sekarang.</span>
+      {isIdleNotice && (
+        <div className="sf-animate-pop mb-4 flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800">
+          <Clock className="h-4 w-4 shrink-0 text-[#0b63d6]" />
+          <span>
+            Anda telah logout otomatis karena tidak aktif selama 45 menit.
+          </span>
         </div>
       )}
 
       {serverError && (
-        <div className="sf-animate-shake mb-4 space-y-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <span className="font-medium leading-relaxed">{serverError}</span>
-          </div>
-          {needsVerify && (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="border-red-300 bg-white text-red-700 hover:bg-red-100"
-              onClick={() => {
-                const idVal = getValues('identifier');
-                const emailParam = idVal.includes('@')
-                  ? `?email=${encodeURIComponent(idVal)}`
-                  : '';
-                router.push(`/verifikasi-email${emailParam}`);
-              }}
-            >
-              Kirim Ulang Link Verifikasi
-            </Button>
-          )}
+        <div className="sf-animate-shake mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <span className="font-medium leading-relaxed">{serverError}</span>
         </div>
       )}
 
